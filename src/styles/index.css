@@ -1,0 +1,94 @@
+@import "@fontsource-variable/inter";
+@import "leaflet/dist/leaflet.css";
+@import "leaflet.markercluster/dist/MarkerCluster.css";
+@import "leaflet.markercluster/dist/MarkerCluster.Default.css";
+@import "tailwindcss";
+/* Never scan data or build output for class names: the bundled street map (several MB on one line) stalls the scanner and the dev server. */
+@source not "../data";
+@source not "../../dist";
+@source not "../../test-results";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-bg: #0b0a0a;
+  --color-surface: #141211;
+  --color-panel: #1a1715;
+  --color-raised: #231f1c;
+  --color-line: rgba(255, 255, 255, 0.09);
+  --color-fg: #f4f1ee;
+  --color-muted: #a39a93;
+  --color-accent: #ff5a2c;
+  --color-accent-soft: #ff8a5e;
+  --color-violet: #8b5cf6;
+  --color-sev-critical: #ef4444;
+  --color-sev-high: #f97316;
+  --color-sev-medium: #eab308;
+  --color-sev-low: #38bdf8;
+  --color-ok: #22c55e;
+  --color-cyan: #22d3ee;
+}
+html, body, #root { height: 100%; }
+body { background: var(--color-bg); color: var(--color-fg); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+* { scrollbar-width: thin; scrollbar-color: #3a342f transparent; }
+/* Keyboard focus ring for buttons/links/tabs. Form fields get their own inset ring (see ui/index.tsx) so it can never be clipped by an animated container. */
+@layer base { :where(a, button, [role='tab'], summary, [tabindex]):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px } :where(input, textarea, select):focus-visible { outline: none } }
+.glass { background: rgba(32, 28, 26, 0.62); backdrop-filter: blur(14px); border: 1px solid var(--color-line); }
+.neon { box-shadow: 0 0 0 1px rgba(255, 90, 44, 0.3), 0 0 24px -8px rgba(255, 90, 44, 0.4); }
+div.leaflet-container { background: #120f0d; font-family: var(--font-sans); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #1a1715; color: var(--color-fg); border: 1px solid var(--color-line); }
+.rl-pin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 3px rgba(0,0,0,.35); }
+.rl-grid-label { color: rgba(255,255,255,.4); font: 500 10px/1 Inter, system-ui, sans-serif; white-space: nowrap; text-shadow: 0 0 3px #000; pointer-events: none }
+@keyframes sos-pulse { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,.55) } 100% { box-shadow: 0 0 0 36px rgba(239,68,68,0) } }
+.sos-pulse { animation: sos-pulse 2s infinite; }
+@media (prefers-reduced-motion: reduce) { .sos-pulse { animation: none } * { scroll-behavior: auto !important } }
+
+
+/* Accessibility */
+.skip-link { position: absolute; left: -999px; top: 8px; z-index: 5000; background: var(--color-accent); color: #000; padding: 8px 14px; border-radius: 10px; }
+.skip-link:focus { left: 8px; }
+
+/* Map chrome in the app's dark theme (ocean, controls, scale) */
+div.leaflet-container { background: #15110f; font-family: inherit }
+.leaflet-bar a, .leaflet-bar a:hover, .leaflet-touch .leaflet-bar a { background: #231d19; color: #f4f1ee; border-bottom-color: #3a312b }
+.leaflet-bar a:hover { background: #2f2721 }
+.leaflet-bar, .leaflet-touch .leaflet-bar { border: 1px solid #3a312b; box-shadow: none }
+.leaflet-control-scale-line { background: rgba(0,0,0,.55); color: #c9bfb6; border-color: #8a7d72 }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #231d19; color: #f4f1ee }
+
+/* ---------- Motion system (Apple-style: soft spring-like easing, short distances) ---------- */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
+html { scroll-behavior: smooth; }
+::selection { background: rgba(255, 90, 44, 0.35); }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(0.985) } to { opacity: 1; transform: none } }
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+.rise { animation: rise 0.6s var(--ease-out) both; }
+main .rise:nth-child(2), .stagger > :nth-child(2) { animation-delay: 60ms } main .rise:nth-child(3), .stagger > :nth-child(3) { animation-delay: 120ms }
+main .rise:nth-child(4), .stagger > :nth-child(4) { animation-delay: 180ms } main .rise:nth-child(5), .stagger > :nth-child(5) { animation-delay: 240ms }
+main .rise:nth-child(n+6), .stagger > :nth-child(n+6) { animation-delay: 300ms }
+.stagger > * { animation: rise 0.6s var(--ease-out) both; }
+button, a, [role='tab'], summary { transition: transform 0.25s var(--ease-out), background-color 0.25s, border-color 0.25s, color 0.25s, box-shadow 0.25s, opacity 0.25s; }
+.glass { backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); }
+@media (hover: hover) { .lift:hover { transform: translateY(-3px); box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7); } }
+@media (prefers-reduced-motion: reduce) { .rise, .stagger > * { animation: none } html { scroll-behavior: auto } }
+
+/* Offline city basemap labels and points of interest */
+.rl-place { color: rgba(244, 241, 238, 0.62); font: 500 11px/1 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap; transform: translate(-50%, -50%); text-shadow: 0 0 3px #0b0a0a, 0 0 6px #0b0a0a; pointer-events: none }
+.rl-place-city, .rl-place-town { font-size: 15px; font-weight: 600; color: rgba(244, 241, 238, 0.85); letter-spacing: 0.08em; text-transform: uppercase }
+.rl-hide-small-places .rl-place-neighbourhood, .rl-hide-small-places .rl-place-quarter, .rl-hide-small-places .rl-place-suburb { display: none }
+.rl-place-suburb { font-size: 12px; font-weight: 600; color: rgba(244,241,238,.7) }
+.rl-poi { width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; font: 700 10px/1 var(--font-sans); color: #fff; border: 1.5px solid rgba(255,255,255,.85); box-shadow: 0 2px 6px rgba(0,0,0,.5) }
+.rl-poi-hospital { background: #e11d48 } .rl-poi-police { background: #2563eb } .rl-poi-fire_station { background: #ea580c }
+
+/* Light street map, like the maps people already know. Kept last so it wins over the dark app chrome. */
+div.leaflet-container { background: #aab9c9; }
+div.leaflet-container .rl-grid-label { color: #5f6368; text-shadow: 0 0 3px #fff; }
+.leaflet-bar a, .leaflet-bar a:hover, .leaflet-touch .leaflet-bar a { background: #fff; color: #3c4043; border-bottom-color: #e3e5e8; }
+.leaflet-bar a:hover { background: #f1f3f4; }
+.leaflet-bar, .leaflet-touch .leaflet-bar { border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+div.leaflet-container .leaflet-control-scale-line { background: rgba(255,255,255,.85); color: #3c4043; border-color: #5f6368; }
+div.leaflet-container .leaflet-control-attribution { background: rgba(255,255,255,.85); color: #3c4043; font-size: 10px; }
+.leaflet-container .rl-place { color: #5f6368; text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 0 6px #fff; }
+.leaflet-container .rl-place-suburb { color: #4a4f55; }
+.leaflet-container .rl-place-city, .leaflet-container .rl-place-town { color: #202124; }
+.leaflet-container .rl-poi { border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.rl-road div { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; font: 500 10px/1 var(--font-sans); color: #4a4f55; text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; pointer-events: none }

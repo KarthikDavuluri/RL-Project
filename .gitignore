@@ -1,0 +1,10 @@
+e2e-screenshots/
+
+dist/
+test-results/
+node_modules/
+.env.local
+server/.cert/
+.impeccable/
+*.tsbuildinfo
+.DS_Store

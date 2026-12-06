@@ -1,0 +1,4 @@
+{ "version": "0.0.1", "configurations": [
+  { "name": "rescuelink-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5173"], "port": 5173 },
+  { "name": "rescuelink-new", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "--port", "5180", "--strictPort"], "port": 5180 }
+] }
