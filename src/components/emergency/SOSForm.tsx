@@ -27,7 +27,8 @@ export function SOSForm({ open, onClose, onCreated }: { open: boolean; onClose: 
   const [done, setDone] = useState<'sent' | 'searching' | null>(null)
   const linked = !!snapshot && Object.values(snapshot.transports).some((t) => t?.state === 'CONNECTED' && t.hardwareVerified)
   const gps = useGeolocation(open)
-  const [pendingId] = useState(() => emergencyId())
+  // one id per alert: kept while a failed save is retried, replaced once the alert exists
+  const [pendingId, setPendingId] = useState(() => emergencyId())
   const [category, setCategory] = useState<EmergencyCategory>('MEDICAL'), [people, setPeople] = useState(1), [injury, setInjury] = useState<InjuryLevel>('NONE')
   const [injuryInfo, setInjuryInfo] = useState(''), [description, setDescription] = useState('')
   const [manual, setManual] = useState({ lat: '', lng: '' }), [useManual, setUseManual] = useState(false), [pick, setPick] = useState(false)
@@ -46,6 +47,7 @@ export function SOSForm({ open, onClose, onCreated }: { open: boolean; onClose: 
     setBusy(true); setErr('')
     try {
       const e = await createSOS({ id: pendingId, citizenId: user.linkedId!, name: user.displayName, category, peopleAffected: people, lat: coords.lat, lng: coords.lng, accuracy: coords.accuracy, locationSource: coords.src, locationCapturedAt: new Date(coords.ts).toISOString(), injuryLevel: injury, injuryInfo, selfSeverity: sev, description, battery, commPriority: injury === 'LIFE_THREATENING' ? 'URGENT' : 'HIGH' }, comm)
+      setPendingId(emergencyId())
       // the SOS is already safe on this device: a recording problem must never look like a failed SOS
       setClipNote('')
       if (clip) await attachClip(e.id, clip.blob, clip.durationMs, comm).then(() => setClip(null)).catch((x) => setClipNote(`Your SOS was sent without the voice message: ${(x as Error).message}`))

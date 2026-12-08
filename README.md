@@ -11,7 +11,7 @@ external API or AI is used. The only internet requests are map tiles, and only w
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # 285 unit/integration tests (Vitest)
+npm test             # 286 unit/integration tests (Vitest)
 npm run build        # type check + production PWA build
 npm run lan          # build + local HTTPS Wi-Fi relay on port 8443
 npm run e2e          # Playwright tests (first time: npx playwright install chromium webkit firefox)
@@ -139,7 +139,7 @@ Open `http://localhost:5173/?node=citizen` and `http://localhost:5173/?node=comm
 Provision as in step 5, then send an SOS. It travels over the *Local tabs* channel, a development aid, not a radio.
 
 ## Verification status
-**Verified by software:** 285 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
+**Verified by software:** 286 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
 real HTTPS relay.
 **Not verified:** a real phone (certificate install, camera QR scanning, microphone, notifications, installed-app reopen),
 physical Bluetooth/LoRa hardware, load and multi-day operation.
