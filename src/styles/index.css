@@ -83,6 +83,8 @@ button, a, [role='tab'], summary { transition: transform 0.25s var(--ease-out), 
 div.leaflet-container { background: #aab9c9; }
 div.leaflet-container .rl-grid-label { color: #5f6368; text-shadow: 0 0 3px #fff; }
 .rl-country div { transform: translate(-50%, -50%); width: max-content; font: 600 11px/1 Inter, system-ui, sans-serif; color: #5b6168; text-shadow: 0 0 3px #fff; pointer-events: none }
+.rl-city-name { position: relative; width: max-content; transform: translate(-3px, -50%); display: flex; align-items: center; gap: 4px; font: 500 11px/1 Inter, system-ui, sans-serif; color: #2f3337; text-shadow: 0 0 3px #fff, 0 0 3px #fff; pointer-events: none }
+.rl-city-name::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #5f6368 }
 .leaflet-bar a, .leaflet-bar a:hover, .leaflet-touch .leaflet-bar a { background: #fff; color: #3c4043; border-bottom-color: #e3e5e8; }
 .leaflet-bar a:hover { background: #f1f3f4; }
 .leaflet-bar, .leaflet-touch .leaflet-bar { border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.3); }

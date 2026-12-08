@@ -11,7 +11,7 @@ external API or AI is used. The only internet requests are map tiles, and only w
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # 293 unit/integration tests (Vitest)
+npm test             # 300 unit/integration tests (Vitest)
 npm run build        # type check + production PWA build
 npm run lan          # build + local HTTPS Wi-Fi relay on port 8443
 npm run e2e          # Playwright tests (first time: npx playwright install chromium webkit firefox)
@@ -106,7 +106,8 @@ standby computer's Root CA. A fixed `RESCUELINK_TOKEN` on the standby avoids re-
 1. **Online (optional):** Street (OpenStreetMap), Satellite (Esri World Imagery) and Dark (CARTO), chosen on the map.
    No key is needed. The provider sees which areas are viewed, and each has its own fair-use terms; check them before a real
    deployment. Build with `VITE_ONLINE_MAP=false` to never contact them.
-2. **Bundled offline world:** country outlines, used automatically when offline or when tiles fail. It has no streets.
+2. **Bundled offline world:** country outlines and major city names (approximate positions) in every region, with a
+   **Find a city** box and a **World** button. Used when offline or when tiles fail. Streets are built in for Hyderabad only.
 3. **Offline street maps (`.pmtiles`):** vector (Protomaps basemap schema) or raster packs.
 
 To add a `.pmtiles` pack, prepare it while you still have internet, from a source whose licence allows offline use, then either:
@@ -140,7 +141,7 @@ Open `http://localhost:5173/?node=citizen` and `http://localhost:5173/?node=comm
 Provision as in step 5, then send an SOS. It travels over the *Local tabs* channel, a development aid, not a radio.
 
 ## Verification status
-**Verified by software:** 293 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
+**Verified by software:** 300 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
 real HTTPS relay.
 **Not verified:** a real phone (certificate install, camera QR scanning, microphone, notifications, installed-app reopen),
 physical Bluetooth/LoRa hardware, load and multi-day operation.

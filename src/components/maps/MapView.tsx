@@ -10,6 +10,8 @@ import { useState } from 'react'
 import { GOOGLE_MAPS_KEY, ONLINE_TILES } from '@/config'
 import { ONLINE_LAYERS, onlineLayer, effectiveLayer, tilesLookDead, type MapLayerChoice } from '@/services/maps/onlineLayers'
 import { addWorldBasemap } from '@/services/maps/worldBasemap'
+import { cityLabel, findCity } from '@/services/maps/cities'
+import { WORLD_CITIES } from '@/data/worldCities'
 import { getSetting, setSetting } from '@/database/settings'
 import { preferGoogle, onGoogleFailure, googleRefused } from '@/services/maps/google'
 import { GoogleMapView } from './GoogleMapView'
@@ -193,6 +195,13 @@ function LeafletMapView({ markers, center, zoom, route, showZones = true, classN
     const check = () => { const c = m.getCenter(); setOutside(!inCity([c.lat, c.lng])) }
     check(); m.on('moveend', check); return () => { m.off('moveend', check) }
   }, [])
+  // Offline: jump to a city anywhere in the world, or see the whole world at once.
+  const [query, setQuery] = useState('')
+  const goTo = (text: string) => {
+    setQuery(text)
+    const exact = WORLD_CITIES.find((c) => cityLabel(c) === text)
+    if (exact) map.current?.setView([exact.lat, exact.lng], inCity([exact.lat, exact.lng]) ? 12 : 7)
+  }
   const hasTiles = pkgs?.some((p) => p.kind === 'TILES')
   const zoomedToTiles = useRef(false)
   useEffect(() => {
@@ -204,7 +213,12 @@ function LeafletMapView({ markers, center, zoom, route, showZones = true, classN
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-line ${className ?? 'h-96'}`}>
       <div ref={el} className="absolute inset-0" role="application" aria-label="Offline map" />
-      {!world && pkgs && !hasTiles && !mapPacks.length && outside && <div className="pointer-events-none absolute bottom-2 left-2 z-[500] max-w-[70%] rounded-lg bg-black/70 px-2.5 py-1.5 text-xs text-muted">Offline map: world overview and Hyderabad streets are built in. For streets elsewhere, import a .pmtiles pack in Settings → Offline maps.</div>}
+      {!world && <form className="absolute top-2 left-12 z-[600] flex gap-1" onSubmit={(e) => { e.preventDefault(); const c = findCity(query); if (c) goTo(cityLabel(c)) }}>
+        <input aria-label="Find a city" list="rl-cities" value={query} onChange={(e) => goTo(e.target.value)} placeholder="Find a city" className="w-32 rounded-lg bg-black/75 px-2 py-1 text-[11px] text-white placeholder:text-white/60 outline-none sm:w-44" />
+        <datalist id="rl-cities">{WORLD_CITIES.map((c) => <option key={cityLabel(c)} value={cityLabel(c)} />)}</datalist>
+        <button type="button" className="rounded-lg bg-black/75 px-2 py-1 text-[11px] text-white" onClick={() => map.current?.setView([22, 30], 2)}>World</button>
+      </form>}
+      {!world && pkgs && !hasTiles && !mapPacks.length && outside && <div className="pointer-events-none absolute bottom-2 left-2 z-[500] max-w-[70%] rounded-lg bg-black/70 px-2.5 py-1.5 text-xs text-muted">Offline map: world countries, major cities and Hyderabad streets are built in. For streets elsewhere, import a .pmtiles pack in Settings → Offline maps.</div>}
       {hasTiles && cov && <div role="status" className={`pointer-events-none absolute bottom-2 left-2 z-[500] rounded-lg bg-black/70 px-2 py-1 text-[11px] ${cov.ratio >= 0.95 ? 'text-green-300' : cov.ratio > 0 ? 'text-yellow-200' : 'text-red-300'}`}>Offline tile coverage in view (z{cov.zoom}): {Math.round(cov.ratio * 100)}%{cov.ratio === 0 ? ' — no tiles here' : ''}</div>}
     </div>)
 }
