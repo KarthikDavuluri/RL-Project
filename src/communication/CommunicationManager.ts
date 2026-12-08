@@ -40,6 +40,12 @@ export interface ManagerOptions {
    * Off only for the legacy shared-key protocol tests. The Disaster Simulator never goes through this class.
    */
   requireSignature?: boolean
+  /**
+   * Owner's choice, on in the app: an SOS from a phone that was never provisioned (no key, no certificate) is still
+   * accepted and shown as Unverified. No other message type is affected, and nothing is acknowledged back, because an
+   * unprovisioned phone cannot tell a real receipt from a forged one. Altered, half-signed or revoked packets stay refused.
+   */
+  allowUnverifiedSos?: boolean
 }
 
 export class CommunicationManager {
@@ -275,7 +281,11 @@ export class CommunicationManager {
     }
     const senderAuth = await authenticateSender(env, canonicalBytes(env))
     const pinned = this.pinned || !!(await getTrust())
-    if (this.opts.requireSignature && env.messageType !== 'HELLO' && (v !== 'VERIFIED' || senderAuth.state !== 'VALID')) {
+    const openSos = !!this.opts.allowUnverifiedSos && env.messageType === 'SOS' && v === 'UNSIGNED' && !env.sig && !env.cert && !env.enc && env.kv === undefined
+    if (openSos && await getDb().devices.get(env.sourceNodeId)) { // a provisioned device always signs: this is someone using its name
+      this.dropped++; await audit('comm.drop.unsigned', { detail: `SOS from ${env.sourceNodeId}: unsigned, but that device is provisioned` }); await this.refresh(); return refused('unsigned packet using a provisioned device’s identity')
+    }
+    if (this.opts.requireSignature && !openSos && env.messageType !== 'HELLO' && (v !== 'VERIFIED' || senderAuth.state !== 'VALID')) {
       const why = !pinned ? 'this device is not provisioned, so no sender can be checked' : senderAuth.state === 'INVALID' ? senderAuth.reason : v !== 'VERIFIED' ? 'unsigned packet' : 'no signature from a provisioned device'
       this.dropped++; await audit('comm.drop.unsigned', { detail: `${env.messageType} from ${env.sourceNodeId}: ${why}` }); await this.refresh(); return refused(why)
     }
@@ -300,7 +310,7 @@ export class CommunicationManager {
       if (env.messageType === 'ACK') { // relays are provisioned members: read the ACK to release the held copy of the acknowledged message
         try { const a = await open(env, keys); const id = (a.payload as { ackedMessageId?: string }).ackedMessageId; if (id) await Q.markAcked(id) } catch { /* cannot read: keep retrying until limit */ }
       }
-      if (env.messageType === 'SOS') await this.send(buildRelayNotice(env, this.opts.nodeId)).catch(() => undefined)
+      if (env.messageType === 'SOS' && !openSos) await this.send(buildRelayNotice(env, this.opts.nodeId)).catch(() => undefined)
       await this.refresh(); void this.flush(); return { result: 'relayed' }
     }
     // DELIVER
@@ -361,7 +371,7 @@ export class CommunicationManager {
     // A re-ACK for a retransmission floods (undirected): the previous directed ACK evidently did not arrive.
     const lastAck = this.ackedAt.get(plain.messageId); const rt = env.rt ?? 0
     // re-ACK immediately for a genuine retransmission (higher retry counter than we already answered); redundant path copies stay quiet
-    if (decision.needsAck && !handlerFailed && (!decision.duplicate || !lastAck || rt > lastAck.rt || Date.now() - lastAck.at > 30_000)) {
+    if (decision.needsAck && !openSos && !handlerFailed && (!decision.duplicate || !lastAck || rt > lastAck.rt || Date.now() - lastAck.at > 30_000)) {
       this.ackedAt.set(plain.messageId, { at: Date.now(), rt: Math.max(rt, lastAck?.rt ?? 0) }); if (this.ackedAt.size > 2000) this.ackedAt.delete(this.ackedAt.keys().next().value!)
       await this.send(buildAck(plain, this.opts.nodeId, 'RECEIVED', !decision.duplicate)).catch(() => undefined)
     }

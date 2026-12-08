@@ -89,7 +89,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         nodeId, nodeType: user.role === 'CITIZEN' ? 'CITIZEN' : user.role === 'RESCUE_TEAM' ? 'RESCUE_TEAM' : 'COMMAND_CENTER', name: user.displayName,
         transports: [transports.bluetooth, transports.lora, transports.local, transports.wifi], aliases: () => alias,
         position: () => { const f = lastKnownFix(); return f ? { lat: f.lat, lng: f.lng } : undefined },
-        requireSignature: true, // unsigned, tampered or revoked packets never reach the database
+        requireSignature: true, // unsigned, tampered or revoked packets never reach the database…
+        allowUnverifiedSos: true, // …except a citizen SOS from a phone that was never set up, which is marked Unverified
       })
       await m.start()
       if (cancelled) { m.stop(); return }

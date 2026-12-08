@@ -33,7 +33,7 @@ Strict production **CSP** (`default-src 'self'`, no inline/eval scripts, `connec
 
 ## Residual risks (honest list)
 - Code running in this origin can use the vault/identity keys; protect devices with OS disk encryption and a locked profile.
-- Strict signing: unsigned, altered or revoked messages are refused, SOS included. The cost is that an **unprovisioned stranger cannot get an SOS through**, so provision devices before an emergency. Revocation is only as fast as the CRL spreads; assume a window.
+- Strict signing with one deliberate exception: unsigned, altered or revoked messages are refused, **except an SOS from a never-provisioned phone** (no key, no signature), which is accepted and marked **Unverified** so a stranger's emergency is not blocked. Fake alerts are therefore possible from anyone who can reach the network. Such an SOS gets no receipt, cannot use a provisioned device's id and cannot change a verified record. Revocation is only as fast as the CRL spreads; assume a window.
 - The Wi-Fi relay admits only devices holding its pairing code; anyone who has the code can use it until the relay restarts (or for as long as a fixed `RESCUELINK_TOKEN` is kept).
 - Installing the relay's local Root CA makes the phone trust whoever holds its private key (`server/.cert/`). Protect that folder and remove the certificate from phones afterwards.
 - No forward secrecy for message payloads; relays see headers (location, severity, addressing).

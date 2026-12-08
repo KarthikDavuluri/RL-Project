@@ -41,7 +41,7 @@ export default function Dashboard() {
         <MapView className="h-[55vh] xl:h-[calc(100vh-15rem)]" markers={markers} />
         <div className="space-y-4 xl:max-h-[calc(100vh-15rem)] xl:overflow-y-auto">
           {sel ? <IncidentPanel id={sel} onClose={() => setSel(null)} /> : <Card><CardTitle right={<Link to="/command/incidents" className="text-xs text-accent">All</Link>}>Top priority</CardTitle>
-            {top.length ? <ul className="space-y-2">{top.map((e) => <li key={e.id}><button onClick={() => setSel(e.id)} className="flex w-full items-center justify-between gap-2 rounded-lg p-2 text-left text-sm hover:bg-white/5"><span>{CATEGORY_LABEL[e.category]}<span className="block text-xs text-muted">{e.name} · {timeAgo(e.createdAt)}</span></span><span className="flex flex-col items-end gap-1"><SeverityBadge severity={effectiveSeverity(e)} /><StatusBadge status={e.status} /></span></button></li>)}</ul>
+            {top.length ? <ul className="space-y-2">{top.map((e) => <li key={e.id}><button onClick={() => setSel(e.id)} className="flex w-full items-center justify-between gap-2 rounded-lg p-2 text-left text-sm hover:bg-white/5"><span>{CATEGORY_LABEL[e.category]}<span className="block text-xs text-muted">{e.name} · {timeAgo(e.createdAt)}</span>{!e.verified && <span className="block text-xs font-medium text-yellow-300">Unverified</span>}</span><span className="flex flex-col items-end gap-1"><SeverityBadge severity={effectiveSeverity(e)} /><StatusBadge status={e.status} /></span></button></li>)}</ul>
               : <Empty>No active emergencies. Real SOS alerts appear here when received.</Empty>}</Card>}
         </div>
       </div>

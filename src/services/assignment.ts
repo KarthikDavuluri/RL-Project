@@ -33,7 +33,7 @@ export async function assignTeam(emergencyId: string, teamId: string, instructio
   const team = (await db.rescueTeams.get(teamId))!
   await comm.send(comm.create({
     messageType: 'ASSIGNMENT', emergencyId, destinationNodeId: teamAddress(teamId), severity: effectiveSeverity(e), latitude: e.lat, longitude: e.lng,
-    payload: { assignmentId: a.id, teamId, teamName: team.name, instructions, emergency: { name: e.name, category: e.category, peopleAffected: e.peopleAffected, injuryInfo: e.injuryInfo, description: e.description, createdAt: e.createdAt, originNodeId: e.originNodeId, citizenId: e.citizenId, battery: e.battery } },
+    payload: { assignmentId: a.id, teamId, teamName: team.name, instructions, emergency: { name: e.name, category: e.category, peopleAffected: e.peopleAffected, injuryInfo: e.injuryInfo, description: e.description, createdAt: e.createdAt, originNodeId: e.originNodeId, citizenId: e.citizenId, battery: e.battery, unverified: !e.verified } },
   }))
   if (e.originNodeId !== comm.nodeId) await comm.send(comm.create({ messageType: 'STATUS_UPDATE', emergencyId, destinationNodeId: e.originNodeId, severity: effectiveSeverity(e), latitude: e.lat, longitude: e.lng, payload: { status: 'RESCUE_ASSIGNED', assignedTeamId: teamId } }))
   await audit('assignment.create', { actorId, actorRole: 'COMMAND_CENTER', target: a.id, detail: `${emergencyId} -> ${teamId}` })

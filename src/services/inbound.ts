@@ -27,6 +27,8 @@ export function installInboundHandlers(comm: CommunicationManager, notify?: (tit
     switch (m.messageType) {
       case 'SOS': {
         if (comm.identity().nodeType !== 'COMMAND_CENTER') return
+        // an unverified packet must never rewrite a record that came from a verified device
+        if (!meta.verified && (await db.emergencies.get(m.emergencyId))?.verified) return
         const now = nowIso()
         const pr = prioritize({ category: p.category, peopleAffected: p.peopleAffected, injuryLevel: p.injuryLevel, injuryInfo: p.injuryInfo, selfSeverity: p.selfSeverity, description: p.description })
         const e: Emergency = {
@@ -38,7 +40,7 @@ export function installInboundHandlers(comm: CommunicationManager, notify?: (tit
           status: 'RECEIVED_BY_COMMAND', originNodeId: m.sourceNodeId, verified: meta.verified, createdAt: m.timestamp, updatedAt: now, isOutgoing: false,
         }
         await upsertEmergency(e)
-        notify?.(`New SOS (${pr.severity})`, `${p.name} — ${p.category}`, pr.severity === 'CRITICAL' || pr.severity === 'HIGH' ? 'sos' : undefined)
+        notify?.(`New ${meta.verified ? '' : 'UNVERIFIED '}SOS (${pr.severity})`, `${p.name} — ${p.category}`, pr.severity === 'CRITICAL' || pr.severity === 'HIGH' ? 'sos' : undefined)
         break
       }
       case 'ACK': {
@@ -72,7 +74,7 @@ export function installInboundHandlers(comm: CommunicationManager, notify?: (tit
           if (!(await db.assignments.get(p.assignmentId))) await db.assignments.add({ id: p.assignmentId, emergencyId: m.emergencyId, teamId: p.teamId, status: 'RECEIVED', instructions: p.instructions, createdAt: m.timestamp, updatedAt: nowIso() })
           if (!(await db.emergencies.get(m.emergencyId))) {
             const pr = prioritize({ category: em.category, peopleAffected: em.peopleAffected, injuryLevel: 'NONE', injuryInfo: em.injuryInfo, selfSeverity: m.severity, description: em.description })
-            await db.emergencies.add({ id: m.emergencyId, citizenId: em.citizenId ?? 'unknown', name: em.name, category: em.category, peopleAffected: em.peopleAffected, lat: m.latitude, lng: m.longitude, locationSource: 'GPS', locationCapturedAt: em.createdAt, injuryLevel: 'NONE', injuryInfo: em.injuryInfo, selfSeverity: m.severity, computedSeverity: m.severity, priorityRules: pr.rules, description: em.description, battery: em.battery, commPriority: 'NORMAL', status: 'RESCUE_ASSIGNED', assignedTeamId: p.teamId, originNodeId: em.originNodeId, verified: meta.verified, createdAt: em.createdAt, updatedAt: nowIso(), isOutgoing: false })
+            await db.emergencies.add({ id: m.emergencyId, citizenId: em.citizenId ?? 'unknown', name: em.name, category: em.category, peopleAffected: em.peopleAffected, lat: m.latitude, lng: m.longitude, locationSource: 'GPS', locationCapturedAt: em.createdAt, injuryLevel: 'NONE', injuryInfo: em.injuryInfo, selfSeverity: m.severity, computedSeverity: m.severity, priorityRules: pr.rules, description: em.description, battery: em.battery, commPriority: 'NORMAL', status: 'RESCUE_ASSIGNED', assignedTeamId: p.teamId, originNodeId: em.originNodeId, verified: meta.verified && !em.unverified, createdAt: em.createdAt, updatedAt: nowIso(), isOutgoing: false })
           }
         })
         notify?.('New rescue assignment', `${em.name} — ${em.category}`, 'assignment')

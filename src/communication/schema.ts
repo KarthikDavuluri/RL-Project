@@ -48,7 +48,7 @@ export const relayNoticePayload = z.object({ relayedMessageId: z.string(), byNod
 export const assignmentPayload = z.object({
   assignmentId: z.string(), teamId: z.string(), teamName: z.string(), instructions: z.string().max(1000).optional(),
   /** Snapshot so a rescue device that never heard the original SOS can still show full details. */
-  emergency: z.object({ name: z.string(), category: z.string(), peopleAffected: z.number(), injuryInfo: z.string(), description: z.string(), createdAt: z.string(), originNodeId: z.string(), citizenId: z.string().optional(), battery: z.number().optional() }),
+  emergency: z.object({ name: z.string(), category: z.string(), peopleAffected: z.number(), injuryInfo: z.string(), description: z.string(), createdAt: z.string(), originNodeId: z.string(), citizenId: z.string().optional(), battery: z.number().optional(), unverified: z.boolean().optional() }),
 })
 export const assignmentResponsePayload = z.object({ assignmentId: z.string(), teamId: z.string(), status: z.string(), reason: z.string().max(300).optional() })
 export const rescueUpdatePayload = z.object({

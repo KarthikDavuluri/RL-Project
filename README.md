@@ -11,7 +11,7 @@ external API or AI is used. The only internet requests are map tiles, and only w
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # 278 unit/integration tests (Vitest)
+npm test             # 285 unit/integration tests (Vitest)
 npm run build        # type check + production PWA build
 npm run lan          # build + local HTTPS Wi-Fi relay on port 8443
 npm run e2e          # Playwright tests (first time: npx playwright install chromium webkit firefox)
@@ -76,7 +76,10 @@ RESCUELINK_TOKEN=CHOOSE-YOUR-CODE npm run lan
 (8–64 letters, digits, `-` or `_`. Anyone who has it can use the relay.)
 
 ### 5. Provision every device (required)
-**Devices refuse unsigned, altered or revoked messages, SOS included. Do this before an emergency.**
+**Devices refuse unsigned, altered or revoked messages.** The one exception: an SOS from a citizen phone that was never set
+up is accepted and marked **Unverified**. That phone gets no receipt, and its voice note, replies and status updates need
+setup. Anyone with the pairing code can send such an alert, so check unverified ones before acting. Rescue and command
+devices must be set up.
 1. Command device: Settings → Network security → **Initialize authority**. Note the authority fingerprint.
 2. Command → Teams → **Register team** for each rescue team.
 3. Each other device: Settings → Network security → **Create enrolment request**, and pass the code to the command device.
@@ -136,7 +139,7 @@ Open `http://localhost:5173/?node=citizen` and `http://localhost:5173/?node=comm
 Provision as in step 5, then send an SOS. It travels over the *Local tabs* channel, a development aid, not a radio.
 
 ## Verification status
-**Verified by software:** 278 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
+**Verified by software:** 285 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
 real HTTPS relay.
 **Not verified:** a real phone (certificate install, camera QR scanning, microphone, notifications, installed-app reopen),
 physical Bluetooth/LoRa hardware, load and multi-day operation.

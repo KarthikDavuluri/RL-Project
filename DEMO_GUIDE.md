@@ -60,6 +60,6 @@ Check the phone shows **Wi-Fi link: device in reach**.
 
 - Reload all three pages; check the terminal is still running.
 - "Pairing needed": enter the code the terminal prints in Settings → Wi-Fi relay.
-- SOS not arriving: the sending device must be provisioned (step 5).
+- SOS not arriving: check "Wi-Fi link" on the phone. An SOS from a phone that is not set up arrives marked **Unverified**; set it up (step 5) for a verified alert and a receipt.
 - Phone can't connect: same network? Guest Wi-Fi often blocks devices; use a hotspot. Allow incoming connections if macOS asks.
 - Backup: show everything on the Mac with `npm run dev`, and take a screen recording of a successful practice run tonight.

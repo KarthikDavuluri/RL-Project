@@ -12,7 +12,7 @@ Three portals and 21 routes · local accounts (PBKDF2, lockout, expiring session
 4. **Browser constraints**: Chromium only for Bluetooth/Serial; iOS cannot connect to bridges; background tabs are throttled and a closed tab does not relay — keep a dedicated relay/command device awake and in the foreground, or build a native bridge.
 5. **Storage**: browsers may evict site data — install the PWA, request persistent storage, back up regularly (encrypted).
 6. **Clocks**: replay window assumes device clocks within ±10 minutes. Set time before deployment (no NTP offline).
-7. **Operations**: pre-load map tiles, shelters and roads; provision every device beforehand (unprovisioned SOS messages are refused); run the airplane-mode drill in OFFLINE_SETUP.md.
+7. **Operations**: pre-load map tiles, shelters and roads; provision devices beforehand; train operators to check *Unverified* alerts; run the airplane-mode drill in OFFLINE_SETUP.md.
 8. **Assurance**: independent security review, E2E browser tests (Playwright) across target devices, soak/load tests of the flooding mesh with many nodes.
 
 ## Install & offline deployment

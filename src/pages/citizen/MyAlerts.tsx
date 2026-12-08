@@ -8,12 +8,15 @@ import { fmtTime } from '@/utils/format'
 import { useState } from 'react'
 import * as Q from '@/communication/MessageQueue'
 import { useT } from '@/i18n'
+import { useApp } from '@/app/AppProvider'
 import { VoiceClip } from '@/components/emergency/VoiceClip'
 
 export default function MyAlerts() {
   const mine = useMyEmergencies()
   const [open, setOpen] = useState<string | null>(null)
   const t = useT()
+  const { snapshot } = useApp()
+  const noReceipt = !!snapshot && !snapshot.authorityPinned
   const msgs = useLive(() => getDb().messages.where('messageType').anyOf(['INSTRUCTION', 'STATUS_UPDATE']).toArray(), [])
   const queue = useLive(() => getDb().messageQueue.toArray(), [])
   return (
@@ -23,6 +26,7 @@ export default function MyAlerts() {
       {mine?.map((e) => { const b = deliveryBanner(e.status); const q = queue?.find((x) => x.envelope.emergencyId === e.id && x.envelope.messageType === 'SOS'); const ins = msgs?.filter((m) => m.emergencyId === e.id && m.messageType === 'INSTRUCTION')
         return <EmergencyCard key={e.id} e={e} onClick={() => setOpen(open === e.id ? null : e.id)}>
           {(e.status === 'CREATED' || e.status === 'QUEUED') && <div className="mt-3" onClick={(x) => x.stopPropagation()}><Notice tone="warn">{b.text}</Notice></div>}
+          {noReceipt && e.status === 'TRANSMITTING' && <div className="mt-3" onClick={(x) => x.stopPropagation()}><Notice tone="warn">Sent, but this phone is not set up, so it cannot be told whether the command center received it. If you can, also call or signal for help.</Notice></div>}
           {open === e.id && <div className="mt-4 space-y-3" onClick={(x) => x.stopPropagation()}>
             {e.status !== 'CREATED' && e.status !== 'QUEUED' && <Notice tone={b.tone}>{b.text}</Notice>}
             <VoiceClip emergencyId={e.id} originNodeId={e.originNodeId} />
