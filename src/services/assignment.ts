@@ -86,14 +86,16 @@ export async function updateProgress(assignmentId: string, p: ProgressInput, com
 }
 
 /** Periodic position report so the command center can track the team (position travels in the message header). */
+/** Repeated in every status report: a single lost check-in message must not leave the command center out of date. */
+const checkInFields = (t: { checkInAt?: string; checkInEveryMin?: number }) => (t.checkInAt ? { checkInAt: t.checkInAt, checkInEveryMin: t.checkInEveryMin ?? 0 } : {})
 export async function reportTeamPosition(teamId: string, lat: number, lng: number, comm: CommunicationManager) {
   const t = await getDb().rescueTeams.get(teamId); if (!t) return
-  await comm.send(comm.create({ messageType: 'TEAM_STATUS', emergencyId: `team-${teamId}`, destinationNodeId: COMMAND_CENTER_ID, severity: 'LOW', latitude: lat, longitude: lng, payload: { teamId, name: t.name, availability: t.availability } }))
+  await comm.send(comm.create({ messageType: 'TEAM_STATUS', emergencyId: `team-${teamId}`, destinationNodeId: COMMAND_CENTER_ID, severity: 'LOW', latitude: lat, longitude: lng, payload: { teamId, name: t.name, availability: t.availability, ...checkInFields(t) } }))
 }
 export async function setAvailability(teamId: string, availability: Availability, comm: CommunicationManager) {
   await assertCan('assignment.update')
   const db = getDb()
   const t = await db.rescueTeams.get(teamId); if (!t) throw new Error('Unknown team')
   await db.rescueTeams.update(teamId, { availability, updatedAt: nowIso() })
-  await comm.send(comm.create({ messageType: 'TEAM_STATUS', emergencyId: `team-${teamId}`, destinationNodeId: COMMAND_CENTER_ID, severity: 'LOW', payload: { teamId, name: t.name, availability } }))
+  await comm.send(comm.create({ messageType: 'TEAM_STATUS', emergencyId: `team-${teamId}`, destinationNodeId: COMMAND_CENTER_ID, severity: 'LOW', payload: { teamId, name: t.name, availability, ...checkInFields(t) } }))
 }

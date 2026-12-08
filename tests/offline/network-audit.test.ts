@@ -7,8 +7,8 @@ import { Simulation } from '@/services/simulation/engine'
 import { installNetworkGuard, getViolations, isExternalUrl } from '@/app/networkGuard'
 
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
-// Owner-approved exception: the opt-in online map (loader script and its Content-Security-Policy hosts). Allowed only in those two files.
-const GOOGLE_ONLY: Record<string, RegExp> = { 'src/components/maps/MapView.tsx': /^https:\/\/tile\.openstreetmap\.org\/\{z\}/, 'src/services/maps/google.ts': /^https:\/\/maps\.googleapis\.com\/maps\/api\/js/, 'vite.config.ts': /^https:\/\/(\$\{h\}|\*\.google\.com|fonts\.(googleapis|gstatic)\.com|tile\.openstreetmap\.org)/ }
+// Owner-approved exception: the optional online map (loader script, the three keyless tile layers and their Content-Security-Policy hosts). Allowed only in those files.
+const GOOGLE_ONLY: Record<string, RegExp> = { 'src/services/maps/onlineLayers.ts': /^https:\/\/(tile\.openstreetmap\.org\/\{z\}|server\.arcgisonline\.com\/ArcGIS\/rest\/services\/World_Imagery\/MapServer\/tile\/\{z\}|\{s\}\.basemaps\.cartocdn\.com\/dark_all\/\{z\})/, 'src/services/maps/google.ts': /^https:\/\/maps\.googleapis\.com\/maps\/api\/js/, 'vite.config.ts': /^https:\/\/(\$\{h\}|\*\.google\.com|fonts\.(googleapis|gstatic)\.com|tile\.openstreetmap\.org$|server\.arcgisonline\.com$|\*\.basemaps\.cartocdn\.com$)/ }
 const ALLOWED = [/www\.w3\.org\/(2000\/svg|1999\/xlink)/, /^https?:\/\/localhost/]
 
 describe('network audit', () => {

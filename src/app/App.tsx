@@ -23,6 +23,7 @@ const Requests = lazy(() => import('@/pages/rescue/Requests'))
 const Assignments = lazy(() => import('@/pages/rescue/Assignments'))
 const RescueMap = lazy(() => import('@/pages/rescue/RescueMap'))
 const TeamPage = lazy(() => import('@/pages/rescue/TeamPage'))
+const ShelterTracker = lazy(() => import('@/components/shelters/ShelterTracker'))
 const CommandDashboard = lazy(() => import('@/pages/command/Dashboard'))
 const Incidents = lazy(() => import('@/pages/command/Incidents'))
 const Teams = lazy(() => import('@/pages/command/Teams'))
@@ -48,11 +49,11 @@ export function App() {
         </Route>
         <Route path="/rescue" element={<ProtectedRoute role="RESCUE_TEAM"><RescueLayout /></ProtectedRoute>}>
           <Route index element={<RescueDashboard />} /><Route path="requests" element={<Requests />} /><Route path="assignments" element={<Assignments />} />
-          <Route path="map" element={<RescueMap />} /><Route path="team" element={<TeamPage />} />
+          <Route path="map" element={<RescueMap />} /><Route path="team" element={<TeamPage />} /><Route path="shelters" element={<ShelterTracker />} />
         </Route>
         <Route path="/command" element={<ProtectedRoute role="COMMAND_CENTER"><CommandLayout /></ProtectedRoute>}>
           <Route index element={<CommandDashboard />} /><Route path="incidents" element={<Incidents />} /><Route path="teams" element={<Teams />} />
-          <Route path="map" element={<CommandMap />} /><Route path="network" element={<Network />} /><Route path="reports" element={<Reports />} /><Route path="simulation" element={<SimulationPage />} />
+          <Route path="map" element={<CommandMap />} /><Route path="network" element={<Network />} /><Route path="reports" element={<Reports />} /><Route path="simulation" element={<SimulationPage />} /><Route path="shelters" element={<ShelterTracker />} />
         </Route>
         <Route path="/settings" element={<ProtectedRoute><SettingsShell /></ProtectedRoute>} />
         <Route path="*" element={<Home />} />

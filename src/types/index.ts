@@ -46,6 +46,8 @@ export interface RescueTeam {
   availability: Availability; lat?: number; lng?: number; locationAt?: string
   resources: { vehicles: number; medKits: number; boats: number; radios: number; personnel: number }
   nodeId?: string; createdAt: string; updatedAt: string
+  /** Welfare check-in timer: last "I am safe" and the promised interval in minutes (0 / absent = off). */
+  checkInAt?: string; checkInEveryMin?: number
 }
 export interface TeamMember { id: string; teamId: string; name: string; skill: string; createdAt: string }
 
@@ -87,14 +89,18 @@ export interface CommNode {
 }
 export type MessageType =
   | 'SOS' | 'ACK' | 'RELAY_NOTICE' | 'ASSIGNMENT' | 'ASSIGNMENT_RESPONSE' | 'RESCUE_UPDATE'
-  | 'INSTRUCTION' | 'STATUS_UPDATE' | 'HELLO' | 'TEAM_STATUS'
-export interface Shelter { id: string; name: string; lat: number; lng: number; capacity?: number; notes?: string; packageId?: string }
+  | 'INSTRUCTION' | 'STATUS_UPDATE' | 'HELLO' | 'TEAM_STATUS' | 'HAZARD' | 'SHELTER_STATUS' | 'SOS_AUDIO'
+export type SupplyLevel = 'OK' | 'LOW' | 'OUT'
+export interface ShelterStatus { occupancy: number; water: SupplyLevel; medical: SupplyLevel; note?: string; updatedAt: string }
+export interface Shelter { id: string; name: string; lat: number; lng: number; capacity?: number; notes?: string; packageId?: string; status?: ShelterStatus }
 export interface Hospital { id: string; name: string; lat: number; lng: number; beds?: number; notes?: string; packageId?: string }
-export interface DisasterZone { id: string; name: string; kind: string; severity?: Severity; geojson: GeoJSON.Geometry; packageId?: string }
+export interface DisasterZone { id: string; name: string; kind: string; severity?: Severity; geojson: GeoJSON.Geometry; packageId?: string
+  /** Set on hazard areas broadcast by the command center. `removed` keeps a tombstone so an old copy cannot bring it back. */
+  live?: boolean; updatedAt?: string; removed?: boolean }
 export interface MapPackage {
-  id: string; name: string; description?: string; kind: 'TILES' | 'VECTOR' | 'SAMPLE'
+  id: string; name: string; description?: string; kind: 'TILES' | 'VECTOR' | 'SAMPLE' | 'PMTILES'
   bounds?: [number, number, number, number] // south, west, north, east
-  minZoom?: number; maxZoom?: number; tileCount: number; tileFormat?: 'png' | 'jpg' | 'webp'
+  minZoom?: number; maxZoom?: number; tileCount: number; tileFormat?: 'png' | 'jpg' | 'webp' | 'mvt'
   roadGeoJson?: GeoJSON.FeatureCollection; importedAt: string; isSample?: boolean
 }
 export interface IncidentReport { id: string; emergencyId?: string; title: string; body: string; authorId: string; createdAt: string }

@@ -14,6 +14,10 @@ import { makeNode, newKey } from '../helpers'
 
 /** URL-shaped string constants inside bundled libraries (XML namespaces, docs links in error messages). None is ever requested: CSP connect-src 'self', the runtime guard and the Playwright network capture enforce that. */
 const KNOWN_LIBRARY_STRINGS = /w3\.org|localhost|react\.dev|reactrouter\.com|bit\.ly|github\.com\/ungap|json-schema\.org|leafletjs\.com|tailwindcss\.com|tinyurl\.com|\[\$\{/
+/** The optional online map layers (tile templates in the bundle, host entries in the CSP). Nothing else may name an outside server. */
+const ONLINE_MAP_URLS = /^https:\/\/(tile\.openstreetmap\.org(\/\{z\}|;|$)|server\.arcgisonline\.com(\/ArcGIS\/rest\/services\/World_Imagery\/|;|$)|(\{s\}|\*)\.basemaps\.cartocdn\.com(\/dark_all\/|;|$))/
+/** Attribution links and a URL-parsing base inside the offline map pack libraries; allowed only in the chunks that bundle them. */
+const MAP_PACK_STRINGS = /^(https:\/\/protomaps\.com|https:\/\/openstreetmap\.org\/copyright|http:\/\/example\.com|https:\/\/github\.com\/protomaps\/PMTiles\/)/
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
 const src = () => walk('src').filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => [f, readFileSync(f, 'utf8')] as const)
 
@@ -55,7 +59,7 @@ describe('offline security audit — static guarantees', () => {
     if (!existsSync('dist/index.html')) throw new Error('dist missing — run `npm run build` (npm run verify does)')
     const html = readFileSync('dist/index.html', 'utf8'); expect(html).toContain("default-src 'self'"); expect(html).toContain("script-src 'self'"); expect(html).toContain("object-src 'none'"); expect(html).not.toMatch(/script-src[^;"]*unsafe-(inline|eval)/); expect(html).toMatch(/connect-src 'self'/)
     const js = walk('dist').filter((f) => /\.(js|css|html|webmanifest)$/.test(f)).map((f) => [f, readFileSync(f, 'utf8')] as const)
-    for (const [f, s] of js) { expect(s, f).not.toContain('DevPass123'); expect(s, f).not.toContain('dev-command'); for (const m of s.matchAll(/https?:\/\/[^\s'"`)<>\\]+/g)) if (!/^https:\/\/tile\.openstreetmap\.org(\/\{z\}|;|$)/.test(m[0])) expect(m[0], f).toMatch(KNOWN_LIBRARY_STRINGS) }
+    for (const [f, s] of js) { expect(s, f).not.toContain('DevPass123'); expect(s, f).not.toContain('dev-command'); for (const m of s.matchAll(/https?:\/\/[^\s'"`)<>\\]+/g)) if (!ONLINE_MAP_URLS.test(m[0]) && !(/assets\/(packLayer|index)-/.test(f) && MAP_PACK_STRINGS.test(m[0]))) expect(m[0], f).toMatch(KNOWN_LIBRARY_STRINGS) }
     expect(walk('dist').some((f) => f.endsWith('.map'))).toBe(false)
   })
 })

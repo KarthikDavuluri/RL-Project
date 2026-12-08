@@ -117,6 +117,7 @@ export const SENDER_POLICY: Record<string, CertRole[] | 'ANY_CERT' | null> = {
   RELAY_NOTICE: 'ANY_CERT',
   // ACKs may come from ANY certified node (rescue teams ACK assignments, citizens ACK instructions): WHO may acknowledge WHAT is enforced per message by ackAllowed() using the certified role
   ACK: 'ANY_CERT', ASSIGNMENT: ['COMMAND_CENTER'], INSTRUCTION: ['COMMAND_CENTER'], STATUS_UPDATE: ['COMMAND_CENTER'], REVOCATION: 'ANY_CERT' /* payload is self-authenticating (authority-signed CRL, monotonic): any certified node may carry it, e.g. to tell a returning revoked device */, KEY_UPDATE: ['COMMAND_CENTER'],
+  HAZARD: ['COMMAND_CENTER'], SHELTER_STATUS: ['RESCUE_TEAM', 'COMMAND_CENTER'], SOS_AUDIO: null /* from whoever may send an SOS; the receiver also checks it matches that SOS's sender */,
   ASSIGNMENT_RESPONSE: ['RESCUE_TEAM', 'COMMAND_CENTER'], RESCUE_UPDATE: ['RESCUE_TEAM', 'COMMAND_CENTER'], TEAM_STATUS: ['RESCUE_TEAM', 'COMMAND_CENTER'],
 }
 export function senderAllowed(type: string, auth: SenderAuth, pinned: boolean): boolean {

@@ -8,9 +8,12 @@ import { updateProgress } from '@/services/assignment'
 import { ASSIGNMENT_FLOW, ASSIGNMENT_LABEL, type AssignmentStatus } from '@/types'
 import { useMyAssignments, type Joined } from './shared'
 import { cn } from '@/utils/cn'
+import { useT } from '@/i18n'
+import { VoiceClip } from '@/components/emergency/VoiceClip'
 
 export default function Assignments() {
   const { comm } = useApp(); const asg = useMyAssignments(); const nav = useNavigate()
+  const t = useT()
   const [sel, setSel] = useState<Joined | null>(null)
   const [f, setF] = useState({ note: '', rescued: '', injured: '', medicalNeeds: '', resourcesNeeded: '' }), [err, setErr] = useState('')
   const mine = asg?.filter((a) => a.status !== 'RECEIVED') ?? []
@@ -24,14 +27,14 @@ export default function Assignments() {
     } catch (e) { setErr((e as Error).message) }
   }
   return (
-    <div className="mx-auto max-w-4xl space-y-4"><h1 className="text-2xl font-semibold">My assignments</h1>
-      {!mine.length && <Empty>No accepted assignments. Accept a request first.</Empty>}
+    <div className="mx-auto max-w-4xl space-y-4"><h1 className="text-2xl font-semibold">{t('My assignments')}</h1>
+      {!mine.length && <Empty>{t('No accepted assignments. Accept a request first.')}</Empty>}
       {mine.map((a) => a.emergency && (
         <EmergencyCard key={a.id} e={a.emergency}>
           <div className="mt-3 flex flex-wrap items-center gap-1.5">{ASSIGNMENT_FLOW.map((s, i) => <span key={s} className={cn('rounded-full px-2 py-0.5 text-[11px]', a.status === 'REJECTED' ? 'bg-white/5 text-muted/50' : i <= ASSIGNMENT_FLOW.indexOf(a.status) ? 'bg-accent/20 text-accent' : 'bg-white/5 text-muted/60')}>{ASSIGNMENT_LABEL[s]}</span>)}</div>
           <div className="mt-3 flex flex-wrap items-center gap-2"><AssignmentBadge status={a.status} />
             {next(a) && a.status !== 'REJECTED' && <Button onClick={() => { setSel(a); setErr('') }}><Send size={16} />Update: {ASSIGNMENT_LABEL[next(a)!]}</Button>}
-            <Button variant="ghost" onClick={() => nav(`/rescue/map?a=${a.id}`)}><MapIcon size={16} />Navigate</Button></div>
+            <Button variant="ghost" onClick={() => nav(`/rescue/map?a=${a.id}`)}><MapIcon size={16} />{t('Navigate')}</Button></div>
         </EmergencyCard>))}
       <Modal open={!!sel} onClose={() => setSel(null)} title={sel ? `Report: ${ASSIGNMENT_LABEL[next(sel)!]}` : ''}>
         {sel && <div className="space-y-3"><Notice>Saved locally now; transmitted to command when a node is reachable.</Notice>

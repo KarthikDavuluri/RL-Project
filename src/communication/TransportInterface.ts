@@ -1,4 +1,5 @@
-export type TransportId = 'bluetooth' | 'lora' | 'local' | 'wifi'
+/** 'qr' is not a connected transport: it labels packets that were carried between devices as QR codes. */
+export type TransportId = 'bluetooth' | 'lora' | 'local' | 'wifi' | 'qr'
 export type TransportState = 'UNSUPPORTED' | 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' | 'ERROR'
 
 export interface TransportStatus {

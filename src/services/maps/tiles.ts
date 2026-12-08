@@ -4,6 +4,7 @@ import { getDb, type MapTile } from '@/database/db'
 import { uid, nowIso } from '@/utils/id'
 import type { MapPackage } from '@/types'
 import { assertCan } from '@/security/authz'
+import { removePackData } from './pmtilesPacks'
 
 export const tileKey = (pkg: string, z: number, x: number, y: number) => `${pkg}/${z}/${x}/${y}`
 export const parseTilePath = (path: string) => {
@@ -34,6 +35,7 @@ export async function importTiles(name: string, files: { path: string; blob: Blo
 }
 export async function deletePackage(id: string) {
   const db = getDb()
+  if ((await db.mapPackages.get(id))?.kind === 'PMTILES') await removePackData(id)
   await db.transaction('rw', [db.mapPackages, db.mapTiles, db.shelters, db.hospitals, db.disasterZones], async () => {
     await db.mapTiles.where('packageId').equals(id).delete(); await db.shelters.where('packageId').equals(id).delete()
     await db.hospitals.where('packageId').equals(id).delete(); await db.disasterZones.where('packageId').equals(id).delete(); await db.mapPackages.delete(id)

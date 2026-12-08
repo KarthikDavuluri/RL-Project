@@ -7,6 +7,7 @@ import { useApp } from '@/app/AppProvider'
 import { CATEGORY_LABEL, effectiveSeverity, SEVERITY_RANK } from '@/types'
 import { timeAgo } from '@/utils/format'
 import { Link } from 'react-router-dom'
+import { OverdueTeams } from '@/components/rescue/CheckIn'
 
 export function useCommandMarkers(onPick?: (id: string) => void): MapMarker[] {
   const ems = useAllEmergencies(), teams = useTeams(), nodes = useNodes(), sh = useShelters(), ho = useHospitals()
@@ -31,6 +32,7 @@ export default function Dashboard() {
   const top = [...active].sort((a, b) => SEVERITY_RANK[effectiveSeverity(b)] - SEVERITY_RANK[effectiveSeverity(a)] || b.createdAt.localeCompare(a.createdAt)).slice(0, 6)
   return (
     <div className="space-y-4">
+      <OverdueTeams />
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9">
         <Stat label="Total SOS" value={m.total} /><Stat label="Critical" value={m.critical} tone="text-sev-critical" /><Stat label="Pending" value={m.pending} tone="text-sev-high" /><Stat label="Active ops" value={m.activeOps} />
         <Stat label="Teams free" value={m.avail} tone="text-ok" /><Stat label="Teams busy" value={m.busy} /><Stat label="Completed" value={m.done} /><Stat label="Comm nodes" value={m.nodes} tone="text-violet" /><Stat label="Pending msgs" value={m.pendingMsgs} />

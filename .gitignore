@@ -8,3 +8,4 @@ server/.cert/
 .impeccable/
 *.tsbuildinfo
 .DS_Store
+server/maps/*.pmtiles

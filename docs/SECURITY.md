@@ -33,7 +33,9 @@ Strict production **CSP** (`default-src 'self'`, no inline/eval scripts, `connec
 
 ## Residual risks (honest list)
 - Code running in this origin can use the vault/identity keys; protect devices with OS disk encryption and a locked profile.
-- A key-holder without a certificate can still inject **SOS** (open by design so a stranger's emergency is never blocked) — it is flagged *Unverified*. Revocation is only as fast as the CRL spreads; assume a window.
+- Strict signing: unsigned, altered or revoked messages are refused, SOS included. The cost is that an **unprovisioned stranger cannot get an SOS through**, so provision devices before an emergency. Revocation is only as fast as the CRL spreads; assume a window.
+- The Wi-Fi relay admits only devices holding its pairing code; anyone who has the code can use it until the relay restarts (or for as long as a fixed `RESCUELINK_TOKEN` is kept).
+- Installing the relay's local Root CA makes the phone trust whoever holds its private key (`server/.cert/`). Protect that folder and remove the certificate from phones afterwards.
 - No forward secrecy for message payloads; relays see headers (location, severity, addressing).
 - Single authority device: if its keystore is lost, the network must be re-provisioned (export the keyring, keep the authority device safe; no multi-authority or threshold scheme).
 - Clock-based replay protection assumes clocks within ±10 min. Jamming and traffic analysis are not addressed.

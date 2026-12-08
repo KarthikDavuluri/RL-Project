@@ -7,7 +7,7 @@ import { createEnrolmentRequest, issueProvisioningBundle, importProvisioningBund
 /** Wires several isolated nodes (each with its own DB) together with controllable links. Not a radio: a test double. */
 export class Mesh {
   nodes = new Map<string, TestNode>(); private links = new Set<string>(); delivered = 0
-  async add(id: string, type: NodeType, key: Uint8Array | null, aliases: string[] = []) { const n = await makeNode(type, { key, nodeId: id, aliases }); this.nodes.set(id, n); return n }
+  async add(id: string, type: NodeType, key: Uint8Array | null, aliases: string[] = [], requireSignature = false) { const n = await makeNode(type, { key, nodeId: id, aliases, requireSignature }); this.nodes.set(id, n); return n }
   private k = (a: string, b: string) => [a, b].sort().join('|')
   link(a: string, b: string) { this.links.add(this.k(a, b)) }
   cut(a: string, b: string) { this.links.delete(this.k(a, b)) }

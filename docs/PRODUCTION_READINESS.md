@@ -7,16 +7,16 @@ Three portals and 21 routes · local accounts (PBKDF2, lockout, expiring session
 
 ## Not ready / required before real use
 1. **Hardware validation** of BLE and LoRa on real bridges (HARDWARE_TESTING.md) — currently zero physical test evidence. Bridge firmware must be written/obtained.
-2. **Key management**: single shared key, no rotation/revocation, key stored unencrypted in IndexedDB. Plan for re-keying on device loss; consider device-level lock/encryption (OS full-disk encryption, locked profiles).
+2. **Key management**: one authority device issues certificates, rotation and revocation; losing it means re-provisioning everyone. Plan for device loss; consider device-level lock/encryption (OS full-disk encryption, locked profiles).
 3. **Regulatory compliance**: guard-rails are conservative defaults only. Confirm band, power, duty cycle, antenna and licensing with your regulator.
 4. **Browser constraints**: Chromium only for Bluetooth/Serial; iOS cannot connect to bridges; background tabs are throttled and a closed tab does not relay — keep a dedicated relay/command device awake and in the foreground, or build a native bridge.
 5. **Storage**: browsers may evict site data — install the PWA, request persistent storage, back up regularly (encrypted).
 6. **Clocks**: replay window assumes device clocks within ±10 minutes. Set time before deployment (no NTP offline).
-7. **Operations**: pre-load map tiles, shelters and roads; train operators on the *Unverified* flag and manual verification; run the airplane-mode drill in OFFLINE_SETUP.md.
+7. **Operations**: pre-load map tiles, shelters and roads; provision every device beforehand (unprovisioned SOS messages are refused); run the airplane-mode drill in OFFLINE_SETUP.md.
 8. **Assurance**: independent security review, E2E browser tests (Playwright) across target devices, soak/load tests of the flooding mesh with many nodes.
 
 ## Install & offline deployment
-`npm ci && npm run verify`, host `dist/` on any static server with https (or localhost), open once online, install the PWA, then follow OFFLINE_SETUP.md. No backend or environment variables exist.
+`npm ci && npm run verify`, host `dist/` on any static server with https (or localhost), open once online, install the PWA, then follow OFFLINE_SETUP.md. The only server is the optional local Wi-Fi relay (`npm run lan`, see README). No cloud backend exists; environment variables are optional.
 
 
 ---

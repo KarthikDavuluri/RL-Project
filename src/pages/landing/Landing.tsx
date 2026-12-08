@@ -38,7 +38,7 @@ export function Landing() {
             When Networks Fail, <span className="text-accent">Rescue Still</span> <span className="text-accent">Connects</span>
           </motion.h1>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25, duration: 0.7 }} className="mt-7 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
-            Offline SOS alerts, Bluetooth and LoRa mesh relays, and a live command picture — built to keep working with no internet at all.
+            Offline SOS alerts, a local Wi-Fi relay, air-gapped QR hand-over and a live command picture — built to keep working with no internet at all.
             Citizens send an SOS that is saved on their device first, rescue teams receive and act on assignments, and command centers see every incident, every team and every link on one map.
           </motion.p>
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.45 }} className="mt-10 flex flex-wrap justify-center gap-3">
@@ -46,7 +46,7 @@ export function Landing() {
             <a href="#how" className="glass inline-flex items-center rounded-xl px-7 py-3.5 text-sm font-medium transition hover:bg-white/10">See how it works</a>
           </motion.div>
           <motion.dl initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65, duration: 0.6 }} className="mt-20 grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-3">
-            {[['0', 'internet requests needed'], ['3', 'portals: citizen, rescue, command'], ['5', 'relay hops across the mesh']].map(([n, l]) => (
+            {[['100%', 'Offline-First Core (Optional Online Map Tiles)'], ['3', 'portals: citizen, rescue, command'], ['5', 'relay hops across the mesh']].map(([n, l]) => (
               <div key={l} className="glass rounded-2xl px-5 py-5"><dt className="text-4xl font-light text-accent">{n}</dt><dd className="mt-1 text-sm text-muted">{l}</dd></div>))}
           </motion.dl>
           <motion.a href="#platform" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="mt-16 flex flex-col items-center gap-2 text-xs text-muted transition hover:text-fg" aria-label="Scroll to the platform overview">
@@ -57,7 +57,7 @@ export function Landing() {
 
       <section id="platform" className="mx-auto max-w-6xl px-5 py-20">
         <motion.div {...fade} className="max-w-2xl"><h2 className="text-3xl font-normal sm:text-4xl">One platform for the <span className="text-accent">whole response chain</span></h2>
-          <p className="mt-4 text-muted">RescueLink connects citizens, rescue teams and command centers when mobile networks, cloud services and power are down. SOS alerts are saved on the device first, then relayed hop-by-hop over Bluetooth and LoRa bridges until a command node confirms receipt.</p></motion.div>
+          <p className="mt-4 text-muted">RescueLink connects citizens, rescue teams and command centers when mobile networks, cloud services and power are down. SOS alerts are saved on the device first, then relayed hop-by-hop over the local Wi-Fi relay or QR codes until a command node confirms receipt. Bluetooth and LoRa are protocol adapters that have not been validated with radio hardware.</p></motion.div>
       </section>
 
       <section id="portals" className="mx-auto max-w-6xl px-5 pb-20">
@@ -77,7 +77,7 @@ export function Landing() {
           <h2 className="text-3xl font-normal sm:text-4xl">How the <span className="text-accent">communication network</span> works</h2>
           <div className="mt-10 grid gap-4 md:grid-cols-4">
             {[[Bluetooth, '1 · Save locally', 'The SOS is written to IndexedDB and queued the instant it is created.'],
-              [Radio, '2 · Transmit', 'Frames go out over a connected Bluetooth LE bridge or LoRa serial bridge – only if real hardware is connected.'],
+              [Radio, '2 · Transmit', 'Signed frames go over the LAN HTTPS Relay or are shown as QR codes. BLE / LoRa adapters are protocol only.'],
               [Network, '3 · Relay (TTL 5)', 'Nodes forward each unseen message once, decrement TTL, keep a route history and store it if no neighbour is reachable.'],
               [ShieldCheck, '4 · Acknowledge', 'The command center signs an ACK that travels back. Only then does the app show Received.']].map(([I, t, d]) => { const Icon = I as typeof Users; return (
               <div key={t as string} className="lift rounded-3xl border border-line bg-panel/70 p-5"><Icon className="mb-3 text-accent" size={22} /><div className="font-medium">{t as string}</div><p className="mt-1.5 text-sm text-muted">{d as string}</p></div>) })}
@@ -94,7 +94,7 @@ export function Landing() {
         </div>
         <div className="mt-12 flex flex-wrap gap-3"><button onClick={go} className="rounded-xl bg-accent px-6 py-3 text-sm font-medium text-black hover:bg-accent-soft">Launch application</button>{LOGIN_ENABLED && <Link to="/login" className="rounded-xl border border-line px-6 py-3 text-sm hover:bg-white/5">Login</Link>}</div>
       </section>
-      <footer className="border-t border-line px-5 py-8 text-center text-xs text-muted">RescueLink — offline disaster response. No cloud, no AI, no internet required.</footer>
+      <footer className="border-t border-line px-5 py-8 text-center text-xs text-muted">RescueLink — offline disaster response. Offline-First Core (Optional Online Map Tiles). No cloud, no AI.</footer>
       <TelemetryPanel className="sticky bottom-0 z-30" />
     </div>)
 }

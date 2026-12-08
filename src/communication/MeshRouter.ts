@@ -17,7 +17,7 @@ export type RouteDecision =
   | { action: 'FORWARD'; forward: WireMessage }
 
 export interface RouterIdentity { nodeId: string; nodeType: NodeType; aliases?: string[] }
-export const ACK_REQUIRED = new Set(['SOS', 'ASSIGNMENT', 'ASSIGNMENT_RESPONSE', 'RESCUE_UPDATE', 'INSTRUCTION'])
+export const ACK_REQUIRED = new Set(['SOS', 'ASSIGNMENT', 'ASSIGNMENT_RESPONSE', 'RESCUE_UPDATE', 'INSTRUCTION', 'SOS_AUDIO'])
 
 export function isForMe(m: WireMessage, me: RouterIdentity): boolean {
   const d = m.destinationNodeId

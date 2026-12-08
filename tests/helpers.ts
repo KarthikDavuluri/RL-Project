@@ -23,14 +23,14 @@ export class CaptureTransport extends BaseTransport {
   getCapabilities(): TransportCapabilities { return { id: 'local', label: 'capture', mtu: 65535, broadcast: true, providesSignalInfo: false, physicalRadio: this.physical, driverImplemented: true, requirements: [] } }
 }
 export interface TestNode { db: RescueLinkDB; comm: CommunicationManager; tr: CaptureTransport; use(): void }
-export async function makeNode(type: NodeType, opts: { aliases?: string[]; key?: Uint8Array | null; nodeId?: string; connect?: boolean; dbDedup?: boolean } = {}): Promise<TestNode> {
+export async function makeNode(type: NodeType, opts: { aliases?: string[]; key?: Uint8Array | null; nodeId?: string; connect?: boolean; dbDedup?: boolean; requireSignature?: boolean } = {}): Promise<TestNode> {
   const db = new RescueLinkDB(`test-${type}-${++n}-${Math.random().toString(36).slice(2)}`)
   await db.open(); setDb(db)
   const nodeId = opts.nodeId ?? `${type.toLowerCase()}-${n}`
   await db.applicationSettings.put({ key: 'node.id', value: nodeId, updatedAt: '' }) // identity/cert are bound to this id
   if (opts.key) await provisionKey(opts.key)
   const tr = new CaptureTransport(); await tr.initialize(); if (opts.connect !== false) await tr.connect()
-  const comm = new CommunicationManager({ nodeId, nodeType: type, name: type, transports: [tr], aliases: () => opts.aliases ?? [], dedup: opts.dbDedup ? new DbDedup() : new MemoryDedup(), registry: new NodeRegistry(false), persistRoutes: false })
+  const comm = new CommunicationManager({ nodeId, nodeType: type, name: type, transports: [tr], aliases: () => opts.aliases ?? [], dedup: opts.dbDedup ? new DbDedup() : new MemoryDedup(), registry: new NodeRegistry(false), persistRoutes: false, requireSignature: opts.requireSignature })
   installInboundHandlers(comm)
   return { db, comm, tr, use: () => setDb(db) }
 }

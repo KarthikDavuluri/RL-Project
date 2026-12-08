@@ -18,6 +18,8 @@ import { buildAck, buildRelayNotice, ackAllowed, type AckStage } from './Message
 import * as Q from './MessageQueue'
 
 export interface InboundMeta { transport: TransportId; verified: boolean; senderAuth: SenderAuth; keyVersion: number; duplicate: boolean; rssi?: number; hops: number; route: string[] }
+/** What happened to one received frame (used by the QR import screen to tell the user the truth). */
+export type FrameOutcome = { result: 'delivered' | 'relayed' | 'duplicate' | 'incomplete' } | { result: 'rejected'; reason: string }
 export type InboundHandler = (msg: WireMessage, meta: InboundMeta) => Promise<void> | void
 export type QueueEvent =
   | { type: 'queued'; messageId: string; emergencyId: string; messageType: string }
@@ -32,6 +34,12 @@ export interface ManagerOptions {
   nodeId: string; nodeType: NodeType; name: string; transports: Transport[]
   aliases?: () => string[]; position?: () => { lat: number; lng: number } | undefined
   dedup?: DedupStore; registry?: NodeRegistry; persistRoutes?: boolean; flushIntervalMs?: number; helloIntervalMs?: number
+  /**
+   * Strict mode (always on in the app): every message except the HELLO beacon must carry a valid signature from a certificate
+   * issued by the pinned authority and not revoked. Anything else is dropped and logged before it touches the database.
+   * Off only for the legacy shared-key protocol tests. The Disaster Simulator never goes through this class.
+   */
+  requireSignature?: boolean
 }
 
 export class CommunicationManager {
@@ -46,6 +54,8 @@ export class CommunicationManager {
   private snapListeners = new Set<(s: CommSnapshot) => void>()
   private offs: (() => void)[] = []
   private timers: ReturnType<typeof setInterval>[] = []
+  private pollTimers: ReturnType<typeof setInterval>[] = []
+  private powerSave = false
   private lastSync: number | null = null
   private dropped = 0
   private selfRev = false; private keyVer: number | null = null; private pinned = false; private keyDrops = 0
@@ -80,15 +90,24 @@ export class CommunicationManager {
         link = next; void this.flush(); if (s.state === 'CONNECTED') void this.sendHello()
       }))
     }
-    this.timers.push(setInterval(() => void this.flush(), this.opts.flushIntervalMs ?? 3000))
-    this.timers.push(setInterval(() => void this.sendHello(), this.opts.helloIntervalMs ?? 30_000))
+    this.startPolling()
     const first = setTimeout(() => void this.sendHello(), 1500); this.timers.push(first as unknown as ReturnType<typeof setInterval>) // announce quickly after start
     this.timers.push(setInterval(() => { this.routes.prune() }, 60_000))
     await this.refresh()
   }
   /** Resolves when all in-flight sends/receives have finished (used by tests and orderly shutdown). */
   async idle() { for (let i = 0; i < 20; i++) { await Promise.all([this.flushP, this.inbox]); if (!this.flushP) break } }
-  stop() { this.offs.forEach((o) => o()); this.offs = []; this.timers.forEach(clearInterval); this.timers = [] }
+  stop() { this.offs.forEach((o) => o()); this.offs = []; this.timers.forEach(clearInterval); this.timers = []; this.pollTimers.forEach(clearInterval); this.pollTimers = [] }
+
+  /** How often the queue is retried and the beacon is sent. */
+  pollIntervals() { return { flushMs: (this.opts.flushIntervalMs ?? 3000) * (this.powerSave ? 5 : 1), helloMs: (this.opts.helloIntervalMs ?? 30_000) * (this.powerSave ? 2 : 1) } }
+  private startPolling() {
+    this.pollTimers.forEach(clearInterval)
+    const { flushMs, helloMs } = this.pollIntervals()
+    this.pollTimers = [setInterval(() => void this.flush(), flushMs), setInterval(() => void this.sendHello(), helloMs)]
+  }
+  /** Blackout / low-battery mode: poll less often. New messages are still sent immediately. */
+  setPowerSave(on: boolean) { if (this.powerSave === on) return; this.powerSave = on; if (this.pollTimers.length) this.startPolling() }
 
   onMessage(h: InboundHandler) { this.handlers.add(h); return () => { this.handlers.delete(h) } }
   onQueueEvent(h: (e: QueueEvent) => void) { this.queueListeners.add(h); return () => { this.queueListeners.delete(h) } }
@@ -96,7 +115,7 @@ export class CommunicationManager {
   getSnapshot() { return this.snapshot }
 
   private compute(pending: number, failed: number): CommSnapshot {
-    const tr: CommSnapshot['transports'] = { bluetooth: undefined, lora: undefined, local: undefined, wifi: undefined }
+    const tr: CommSnapshot['transports'] = { bluetooth: undefined, lora: undefined, local: undefined, wifi: undefined, qr: undefined }
     for (const [id, t] of this.transports) tr[id] = t.getStatus()
     const peers = this.registry.online().filter((n) => n.id !== this.opts.nodeId).length
     const anyUp = [...this.transports.values()].some((t) => t.getStatus().state === 'CONNECTED')
@@ -144,6 +163,21 @@ export class CommunicationManager {
     const [trust, sig] = await Promise.all([getTrust(), signBytes(canonicalBytes(sealed))])
     return trust && sig ? { ...sealed, sig, cert: JSON.stringify(trust.cert) } : sealed
   }
+  /** The copy of a held packet to hand over by QR (signed now if it was queued before provisioning). */
+  async forHandover(env: WireMessage): Promise<WireMessage> { return env.sig ? env : this.signLate(env) }
+  /** A message queued before this device was provisioned is sealed and signed now, so an early SOS is not lost. */
+  private async signLate(env: WireMessage): Promise<WireMessage> {
+    if (env.messageType === 'HELLO' || !(await getTrust())) return env
+    const keys = await getActiveKeys(); if (!keys) return env
+    try {
+      const plain = env.enc ? await open(env, await getKeysForVersion(env.kv ?? 1)) : env
+      const { enc: _enc, kv: _kv, sig: _sig, cert: _cert, ...base } = plain
+      const signed = await this.signEnvelope(await seal({ ...base, mac: '' }, keys))
+      if (!signed.sig) return env
+      await getDb().messageQueue.update(env.messageId, { envelope: signed })
+      return signed
+    } catch { return env }
+  }
   private fire(e: QueueEvent) { for (const l of this.queueListeners) l(e) }
 
   /** Try to transmit everything that is due. Messages are kept (and retried) if no transport accepts them. */
@@ -167,6 +201,7 @@ export class CommunicationManager {
         let framed: Uint8Array
         // first attempt may be directed by a learned route; every retry floods (hint dropped) so a stale route cannot strand a message
         if (item.attempts >= 1 && item.envelope.nh && item.kind === 'ORIGIN') this.routes.reportFailure(item.envelope.destinationNodeId, item.envelope.nh) // directed copy produced no ACK
+        if (this.opts.requireSignature && item.kind === 'ORIGIN' && !item.envelope.sig) item.envelope = await this.signLate(item.envelope)
         const env = { ...item.envelope, ...(item.attempts >= 1 && item.envelope.nh ? { nh: undefined } : {}), ...(item.kind === 'ORIGIN' ? { rt: Math.min(2_000_000_000, Math.max(0, Math.round(now - item.createdAt))) } : {}) }
         try { framed = encodeMessage(env) } catch (e) { await Q.markFailedAttempt(item, (e as Error).message, true, now); continue }
         const sentOn: TransportId[] = []; let lastErr = ''; let deferred = false
@@ -207,43 +242,50 @@ export class CommunicationManager {
   }
 
   /** Full inbound pipeline: reassemble -> parse -> authenticate -> route -> deliver/forward. */
-  onFrame(via: TransportId, data: Uint8Array, rssi?: number): Promise<void> {
+  onFrame(via: TransportId, data: Uint8Array, rssi?: number): Promise<FrameOutcome> {
     // Strictly serialised: concurrent frames (e.g. the same packet heard on two transports) can never race the
     // dedup check, the queue, or the status handlers.
     const run = this.inbox.then(() => this.processFrame(via, data, rssi))
     this.inbox = run.catch(() => undefined)
-    return run.catch(() => undefined)
+    return run.catch((): FrameOutcome => ({ result: 'rejected', reason: 'processing failed' }))
   }
-  private async processFrame(via: TransportId, data: Uint8Array, rssi?: number) {
+  private async processFrame(via: TransportId, data: Uint8Array, rssi?: number): Promise<FrameOutcome> {
+    const refused = (reason: string): FrameOutcome => ({ result: 'rejected', reason })
     let env: WireMessage
     try {
       const whole = (this.reasm.get(via) ?? new Reassembler()).push(data, via)
-      if (!whole) return
+      if (!whole) return { result: 'incomplete' }
       env = decodeMessage(whole)
-    } catch (e) { if (e instanceof ProtocolError) { this.dropped++; await this.refresh() } return }
-    if (isSimulatedId(env.emergencyId)) { this.dropped++; await audit('comm.drop.simulated', { detail: env.messageId }); await this.refresh(); return }
+    } catch (e) { if (e instanceof ProtocolError) { this.dropped++; await this.refresh() } return refused('unreadable packet') }
+    if (isSimulatedId(env.emergencyId)) { this.dropped++; await audit('comm.drop.simulated', { detail: env.messageId }); await this.refresh(); return refused('simulated packet') }
     // 1. network-key membership: pick the key VERSION the sender used (absent = legacy v1); retired/revoked/unknown versions are refused
     await retireExpired()
     const keyVersion = env.kv ?? 1
     const keys = env.mac === 'UNSIGNED' ? null : await getKeysForVersion(keyVersion)
-    if (env.mac !== 'UNSIGNED' && !keys) { this.dropped++; this.keyDrops++; await audit('comm.drop.keyversion', { detail: `${env.messageType} from ${env.sourceNodeId} sealed with key v${keyVersion}: not held / retired — re-provision` }); await this.refresh(); return }
+    if (env.mac !== 'UNSIGNED' && !keys) { this.dropped++; this.keyDrops++; await audit('comm.drop.keyversion', { detail: `${env.messageType} from ${env.sourceNodeId} sealed with key v${keyVersion}: not held / retired — re-provision` }); await this.refresh(); return refused('sealed with a network key this device does not hold') }
     const v = await verify(env, keys)
     if (v === 'INVALID' || (v === 'UNSIGNED' && env.messageType !== 'SOS')) {
-      this.dropped++; await audit('comm.drop.auth', { detail: `${env.messageType} from ${env.sourceNodeId} (${v})` }); await this.refresh(); return
+      this.dropped++; await audit('comm.drop.auth', { detail: `${env.messageType} from ${env.sourceNodeId} (${v})` }); await this.refresh(); return refused(v === 'UNSIGNED' ? 'unsigned packet' : 'failed the integrity check (altered or wrong key)')
     }
     // 2. revoked senders and 3. sender authentication (certificate + signature) against the pinned authority
     if (await isRevoked(env.sourceNodeId)) {
       this.dropped++; await audit('comm.drop.revoked', { detail: `${env.messageType} from revoked ${env.sourceNodeId}` })
       await this.notifyRevoked(env.sourceNodeId, env.kv ?? 1) // the authority tells a returning revoked device (once per 5 min) so it stops believing it is trusted
-      await this.refresh(); return
+      await this.refresh(); return refused('sender is revoked')
     }
     const senderAuth = await authenticateSender(env, canonicalBytes(env))
-    if (!senderAllowed(env.messageType, senderAuth, this.pinned || !!(await getTrust()))) {
-      this.dropped++; await audit('comm.drop.sender', { detail: `${env.messageType} from ${env.sourceNodeId}: ${senderAuth.state === 'INVALID' ? senderAuth.reason : 'not authorised for this message type'}` }); await this.refresh(); return
+    const pinned = this.pinned || !!(await getTrust())
+    if (this.opts.requireSignature && env.messageType !== 'HELLO' && (v !== 'VERIFIED' || senderAuth.state !== 'VALID')) {
+      const why = !pinned ? 'this device is not provisioned, so no sender can be checked' : senderAuth.state === 'INVALID' ? senderAuth.reason : v !== 'VERIFIED' ? 'unsigned packet' : 'no signature from a provisioned device'
+      this.dropped++; await audit('comm.drop.unsigned', { detail: `${env.messageType} from ${env.sourceNodeId}: ${why}` }); await this.refresh(); return refused(why)
+    }
+    if (!senderAllowed(env.messageType, senderAuth, pinned)) {
+      const why = senderAuth.state === 'INVALID' ? senderAuth.reason : 'not authorised for this message type'
+      this.dropped++; await audit('comm.drop.sender', { detail: `${env.messageType} from ${env.sourceNodeId}: ${why}` }); await this.refresh(); return refused(why)
     }
     const prevRt = this.seenRt.get(env.messageId); const isRetry = prevRt !== undefined && (env.rt ?? 0) > prevRt
     const decision = await route(env, this.identity(), this.dedup, Date.now(), this.routes, { deferMark: true, allowDuplicate: isRetry })
-    if (decision.action === 'DROP') return
+    if (decision.action === 'DROP') return decision.reason === 'DUPLICATE' || decision.reason === 'LOOP' ? { result: 'duplicate' } : refused(decision.reason.toLowerCase().replace(/_/g, ' '))
     // exactly-once processing: the id is recorded as seen only AFTER we finished (see `finally`); a crash/unload mid-way leaves it unseen so the sender's retry is processed, not just re-ACKed
     let commit = true; let handlerFailed = false
     try {
@@ -259,7 +301,7 @@ export class CommunicationManager {
         try { const a = await open(env, keys); const id = (a.payload as { ackedMessageId?: string }).ackedMessageId; if (id) await Q.markAcked(id) } catch { /* cannot read: keep retrying until limit */ }
       }
       if (env.messageType === 'SOS') await this.send(buildRelayNotice(env, this.opts.nodeId)).catch(() => undefined)
-      await this.refresh(); void this.flush(); return
+      await this.refresh(); void this.flush(); return { result: 'relayed' }
     }
     // DELIVER
     let plain: WireMessage
@@ -269,7 +311,7 @@ export class CommunicationManager {
       const parsed = schema.safeParse(plain.payload)
       if (!parsed.success) throw new Error('payload schema')
       plain = { ...plain, payload: parsed.data as Record<string, unknown> }
-    } catch { this.dropped++; await audit('comm.drop.payload', { detail: `${env.messageType} from ${env.sourceNodeId}` }); await this.refresh(); return }
+    } catch { this.dropped++; await audit('comm.drop.payload', { detail: `${env.messageType} from ${env.sourceNodeId}` }); await this.refresh(); return refused('contents are not valid') }
 
     if (plain.messageType === 'HELLO') {
       const p = plain.payload as { nodeType: NodeType; name: string; transports: string[]; capabilities: string[]; kv?: number; crl?: number }
@@ -285,19 +327,19 @@ export class CommunicationManager {
         if (Date.now() - this.lastHelloAt > 5000) void this.sendHello()
         await this.expedite(restarted ? 0 : 3000) // a RESTARTED peer lost whatever was in flight: resend at once; a merely new/returning one: skip items sent a moment ago
       }
-      await this.refresh(); return
+      await this.refresh(); return { result: 'delivered' }
     }
     if (!decision.duplicate) await this.storeIncoming(plain, 'IN', via)
     // ANY authenticated traffic reveals the sender's key version: the authority pushes the update to lagging devices (works multi-hop)
     if (env.kv !== undefined && !decision.duplicate && plain.messageType !== 'KEY_UPDATE') await this.syncLaggard(plain.sourceNodeId, env.kv, undefined)
     if (plain.messageType === 'KEY_UPDATE' && !decision.duplicate) {
       try { await applyKeyUpdate(plain.payload as never); this.keyDrops = 0 } catch (e) { await audit('key.update.rejected', { detail: (e as Error).message }) }
-      await this.refresh(); return
+      await this.refresh(); return { result: 'delivered' }
     }
     if (plain.messageType === 'REVOCATION' && !decision.duplicate) {
       await applyCrl((plain.payload as { crl: never }).crl); await this.refresh()
       if (decision.forward) { await Q.enqueue(decision.forward, 'RELAY'); void this.flush() }
-      return
+      return { result: 'delivered' }
     }
     if (plain.messageType === 'ACK') {
       const p = plain.payload as { ackedMessageId: string; stage: AckStage }
@@ -305,7 +347,7 @@ export class CommunicationManager {
       const original = await db.messages.get(p.ackedMessageId)
       const ackerRole = senderAuth.state === 'VALID' ? senderAuth.role : this.registry.get(plain.sourceNodeId)?.type // certified role wins over self-declared HELLO type
       if (!original || !ackAllowed(original, plain, ackerRole)) {
-        this.dropped++; await audit('comm.drop.ack', { detail: `ack for ${p.ackedMessageId} from ${plain.sourceNodeId} rejected` }); await this.refresh(); return
+        this.dropped++; await audit('comm.drop.ack', { detail: `ack for ${p.ackedMessageId} from ${plain.sourceNodeId} rejected` }); await this.refresh(); return refused('acknowledgement does not match anything this device sent')
       }
       await db.acknowledgements.put({ id: plain.messageId, messageId: p.ackedMessageId, emergencyId: plain.emergencyId, fromNodeId: plain.sourceNodeId, stage: p.stage, receivedAt: nowIso() })
       await Q.markAcked(p.ackedMessageId)
@@ -325,6 +367,7 @@ export class CommunicationManager {
     }
     if (decision.forward) { await Q.enqueue(decision.forward, 'RELAY'); void this.flush() }
     await this.refresh()
+    return handlerFailed ? refused('could not be applied; it will be retried') : { result: decision.duplicate ? 'duplicate' : 'delivered' }
     } finally { if (commit) { await this.dedup.add(env.messageId); this.seenRt.set(env.messageId, Math.max(env.rt ?? 0, prevRt ?? 0)); if (this.seenRt.size > 4000) this.seenRt.delete(this.seenRt.keys().next().value!) } }
   }
 

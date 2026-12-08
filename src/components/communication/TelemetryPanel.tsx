@@ -3,6 +3,7 @@ import { Activity, ChevronDown } from 'lucide-react'
 import { useApp } from '@/app/AppProvider'
 import { connectSensor, disconnectSensor, getSensor, subscribeSensor } from '@/services/telemetry/bleSensor'
 import { cn } from '@/utils/cn'
+import { TransportModes } from './TransportModes'
 
 interface Battery extends EventTarget { level: number; charging: boolean }
 const NA = 'Not available'
@@ -57,10 +58,11 @@ export function TelemetryPanel({ className }: { className?: string }) {
       {open && <div className="max-h-[45vh] overflow-y-auto px-3 pb-3 sm:px-5">
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {group('This device', [['Battery', bat], ['Internet', navigator.onLine ? 'online' : 'offline'], ['Latitude', gps ? gps.latitude.toFixed(5) : gpsNote], ['Longitude', gps ? gps.longitude.toFixed(5) : gpsNote], ['Accuracy', gps ? `±${Math.round(gps.accuracy)} m` : gpsNote], ['Speed', gps?.speed != null ? `${(gps.speed * 3.6).toFixed(1)} km/h` : NA]])}
-          {group('Bluetooth bridge', [['State', bt.state.toLowerCase()], ['Device', up ? bt.deviceName ?? 'unnamed' : 'none'], ['Device battery', up && bt.deviceBattery !== undefined ? `${bt.deviceBattery}%` : NA], ['Sent', `${bt.txFrames ?? 0} · ${kb(bt.txBytes)}`], ['Received', `${bt.rxFrames ?? 0} · ${kb(bt.rxBytes)}`], ['Last activity', ago(bt.lastActivity)]])}
+          {group('BLE adapter (protocol only)', [['State', bt.state.toLowerCase()], ['Device', up ? bt.deviceName ?? 'unnamed' : 'none'], ['Device battery', up && bt.deviceBattery !== undefined ? `${bt.deviceBattery}%` : NA], ['Sent', `${bt.txFrames ?? 0} · ${kb(bt.txBytes)}`], ['Received', `${bt.rxFrames ?? 0} · ${kb(bt.rxBytes)}`], ['Last activity', ago(bt.lastActivity)]])}
           {group('Bluetooth sensor', [['Device', sensor?.name ?? 'none'], ['State', sensor ? (sensor.connected ? 'connected' : 'disconnected') : 'not connected'], ['Battery', sensor?.battery !== undefined ? `${sensor.battery}%` : NA], ['Heart rate', sensor?.heartRate !== undefined ? `${sensor.heartRate} bpm` : NA], ['Updated', ago(sensor?.updatedAt)]])}
-          {group('Network', [['Wi-Fi link', transports.wifi.getStatus().state === 'CONNECTED' ? transports.wifi.getStatus().detail : 'not connected'], ['Nodes heard', String(snapshot?.peers ?? 0)], ['Messages waiting', String(snapshot?.pending ?? 0)], ['Messages failed', String(snapshot?.failed ?? 0)], ['Invalid dropped', String(snapshot?.droppedInvalid ?? 0)], ['Last sync', ago(snapshot?.lastSync ?? undefined)]])}
+          {group('LAN HTTPS Relay (Live)', [['Wi-Fi link', transports.wifi.getStatus().state === 'CONNECTED' ? transports.wifi.getStatus().detail : 'not connected'], ['Nodes heard', String(snapshot?.peers ?? 0)], ['Messages waiting', String(snapshot?.pending ?? 0)], ['Messages failed', String(snapshot?.failed ?? 0)], ['Invalid dropped', String(snapshot?.droppedInvalid ?? 0)], ['Last sync', ago(snapshot?.lastSync ?? undefined)]])}
         </div>
+        <div className="mt-2 rounded-xl border border-line bg-panel/70 p-3"><div className="mb-1.5 text-xs font-semibold text-accent">Offline-First Core (Optional Online Map Tiles)</div><TransportModes /></div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" className={btn} onClick={() => void act(() => (up ? transports.bluetooth.disconnect() : transports.bluetooth.connect()))}>{up ? 'Disconnect bridge' : 'Connect bridge'}</button>
           <button type="button" className={btn} onClick={() => void act(async () => (sensor?.connected ? disconnectSensor() : connectSensor()))}>{sensor?.connected ? 'Disconnect sensor' : 'Connect sensor'}</button>

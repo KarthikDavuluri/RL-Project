@@ -8,6 +8,8 @@ import { provisionRescueTeam } from '@/services/auth'
 import { formatDistance, haversine } from '@/utils/geo'
 import { timeAgo } from '@/utils/format'
 import { CATEGORY_LABEL, type RescueTeam, type Availability } from '@/types'
+import { OverdueTeams } from '@/components/rescue/CheckIn'
+import { isOverdue } from '@/services/checkin'
 
 export default function Teams() {
   const { user } = useApp(); const teams = useTeams()
@@ -21,10 +23,12 @@ export default function Teams() {
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
   return (
     <div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-semibold">Rescue teams</h1><Button onClick={() => setOpen(true)}>Register team</Button></div>
+      <OverdueTeams />
       {!teams?.length && <Empty>No teams yet. Register a team to create its local login account and record.</Empty>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{teams?.map((t) => {
         const mine = asg?.filter((a) => a.teamId === t.id) ?? []; const done = mine.filter((a) => a.status === 'COMPLETED')
         return <Card key={t.id} className="space-y-3"><div className="flex items-start justify-between"><div><div className="font-medium">{t.name}</div><div className="text-xs text-muted">Leader {t.leaderName}</div></div><AvailBadge a={t.availability} /></div>
+          {t.checkInEveryMin ? <div className={isOverdue(t, Date.now()) ? 'text-xs font-semibold text-red-300' : 'text-xs text-muted'}>{isOverdue(t, Date.now()) ? 'CHECK-IN OVERDUE' : `Checks in every ${t.checkInEveryMin} min`} · last {timeAgo(t.checkInAt)}</div> : null}
           <div className="text-xs text-muted">{t.lat !== undefined ? `Last position ${t.lat.toFixed(4)}, ${t.lng!.toFixed(4)} · ${timeAgo(t.locationAt)}` : 'Position unknown'}</div>
           <div className="grid grid-cols-5 gap-1 text-center text-xs">{Object.entries(t.resources).map(([k, v]) => <div key={k} className="rounded-lg bg-white/5 p-1.5"><div className="text-base font-semibold">{v}</div><div className="truncate text-muted">{k.replace('medKits', 'med').replace('personnel', 'ppl')}</div></div>)}</div>
           <div className="text-sm text-muted">Missions: {mine.length} · Completed: {done.length}</div>

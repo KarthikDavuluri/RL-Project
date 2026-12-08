@@ -1,77 +1,157 @@
 # RescueLink — Offline Disaster Response & Emergency Communication Network
 
-React + Vite + TypeScript PWA for citizens, rescue teams and command centers that keeps working with **no internet**:
-local IndexedDB (Dexie), local auth, offline maps (Leaflet + tiles stored on the device), a store-and-forward mesh protocol,
-and transport adapters for Bluetooth LE and LoRa bridges. No cloud, no external APIs, no ML/AI.
+React + Vite + TypeScript PWA with three portals (Citizen, Rescue Team, Command Center) and a local HTTPS Wi-Fi relay.
+**Offline-First Core (Optional Online Map Tiles):** data lives in IndexedDB (Dexie) on each device, and no cloud, account,
+external API or AI is used. The only internet requests are map tiles, and only while a device is online.
+(One opt-in exception, off unless you add your own key: [Google Maps](#google-maps-opt-in-off-by-default).)
+
+**Not certified for life-critical use. BLE/LoRa are not validated on real hardware.**
 
 ## Quick start
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # 212 unit/integration tests (Vitest)
-npm run e2e          # 19 Playwright tests (17 Chromium E2E + WebKit/Firefox smoke) against the production build (first time: npx playwright install chromium webkit)
-npm run verify:all   # build + unit tests + E2E
-npm run verify       # production build + tests (includes the service-worker/offline-shell checks)
-npm run build && npm run preview   # installable PWA build
+npm test             # 278 unit/integration tests (Vitest)
+npm run build        # type check + production PWA build
+npm run lan          # build + local HTTPS Wi-Fi relay on port 8443
+npm run e2e          # Playwright tests (first time: npx playwright install chromium webkit firefox)
 ```
-First run: open `/login`, pick your role in the **Select role** box (Citizen is the default; Rescue Team and Command Center ask for a secret code), choose *Create account*. For Command Center this is the one-time administrator setup, stored only on this device. The role codes are checked against SHA-256 digests in `src/security/accessCodes.ts` (a UI gate, not network security — see docs/SECURITY.md).
-Citizens self-register on `/login`; the command center provisions rescue teams (Command → Teams → Register team).
+Login pages are switched off (`LOGIN_ENABLED` in `src/config.ts`): the app opens straight into the portals, with a
+Citizen / Rescue / Command switcher.
 
-## Phase 2 additions
-Vault-wrapped, versioned network keys; per-device non-extractable identities with authority-signed certificates; offline provisioning bundles, key rotation and revocation (Settings → Network security); multi-candidate routing with stale/expired detection; exactly-once processing and orphan-SOS recovery; quota/DB-recovery handling; strict CSP; service-layer authorisation; unified dark UI with an orange accent; Playwright E2E. Details: docs/SECURITY.md, docs/PROJECT_AUDIT.md. **Not certified for life-critical use; BLE/LoRa still unvalidated on real hardware.**
-
-## What is real, what is not (read this)
-| Capability | Status |
+## How messages travel
+| Label in the app | What it really is |
 |---|---|
-| Three portals, all 21 routes, role-based protected routes, local PBKDF2 auth, session expiry | Implemented, tested |
-| SOS → IndexedDB → queue → transports → ACK-driven status (never "Delivered" without an ACK) | Implemented, tested |
-| Mesh protocol: validated v1 schema, TTL 5, hop count, route history, dedup, replay window, ACKs, retries, priority | Implemented, tested (in-process, multi-node over separate DBs) |
-| HMAC-signed + AES-GCM encrypted payloads with a pre-shared network key | Implemented, tested. **Not end-to-end encryption** — see docs/SECURITY.md |
-| Bluetooth LE adapter (Web Bluetooth, Nordic UART bridge) | Driver implemented; **tested against a mock GATT stack only, not physical hardware** |
-| LoRa adapter (Web Serial ↔ bridge AT protocol) | Driver implemented; **tested against a scripted fake serial bridge only. No bridge firmware is shipped** (protocol documented) |
-| Partition recovery, directed ACK return, restart recovery, ACK binding, encrypted backups, LoRa region/duty-cycle guard-rails, topology & diagnostics | Implemented, tested (see docs/PROJECT_AUDIT.md) |
-| Real multi-hop radio mesh | **Requires physical nodes/firmware you must build/flash.** Not verifiable in a browser |
-| Offline map tiles from IndexedDB, GeoJSON overlays, Dijkstra routing on imported roads | Implemented, tested. No tiles are bundled — you must import a package before an emergency |
-| Disaster simulation (isolated, in-memory, uses the real router logic) | Implemented, tested for isolation |
-| Same-device "Local tabs" channel (BroadcastChannel) | Dev/test aid, labelled "not a radio", never counted as Bluetooth/LoRa |
+| **LAN HTTPS Relay (Live)** | Devices on the same Wi-Fi or hotspot, through your relay computer. A star network, not phone-to-phone mesh |
+| **Air-Gapped QR Relay (Live)** | Signed packets shown as QR codes and scanned by another device's camera |
+| **BLE / LoRa Adapters (Simulated / Protocol Adapter Only)** | Protocol drivers, tested against mocks only. No bridge firmware is shipped |
+| **Disaster Simulator (Virtual Nodes)** | Virtual devices for training. Nothing is transmitted |
 
-The status bar shows only real transport state. With nothing connected an SOS shows **SOS STORED LOCALLY — WAITING FOR COMMUNICATION NODE.**
+With nothing connected an SOS shows **SOS STORED LOCALLY — WAITING FOR COMMUNICATION NODE** and is sent when a link returns.
+It is never shown as delivered without an acknowledgement.
+
+## Test on a real phone
+You need the relay computer and the phone on the same Wi-Fi or hotspot. The computer needs `openssl` (included with macOS and
+most Linux). No internet is needed.
+
+### 1. Start the relay (on the computer)
+```bash
+npm run lan
+```
+Keep the window open. It prints the app addresses, the **pairing code**, a QR code and the certificate fingerprint.
+Allow incoming connections if the operating system asks.
+
+### 2. Open the setup page
+- On the computer: `https://localhost:8443/setup` (shows the certificate buttons, the pairing QR and the code).
+- On the phone: `https://<computer-IP>:8443/setup` (certificate buttons only; the pairing code is never sent to other devices).
+
+The browser warns the first time. Continue, then install the certificate.
+
+### 3. Trust the Root CA (once per phone)
+Compare the SHA-256 fingerprint with the one in the relay terminal before trusting it.
+
+**iPhone / iPad**
+1. In Safari, tap **iPhone / Android certificate**, then **Allow**.
+2. Settings → General → VPN & Device Management → install the profile.
+3. Settings → General → About → Certificate Trust Settings → switch on **RescueLink Local Root CA**.
+
+**Android** (menu names vary by phone)
+1. Download the certificate.
+2. Settings → Security → Encryption & credentials → Install a certificate → **CA certificate**.
+3. Choose the downloaded file, then fully close and reopen the browser.
+
+The file on the computer is `server/.cert/RescueLink-Root-CA.pem`. The private key next to it must never be shared or committed.
+Remove the certificate from the phone when you no longer use this relay.
+
+### 4. Pair and install
+1. Scan the QR code on the computer's setup page with the phone camera, or type the code in **Settings → Wi-Fi relay**.
+2. Install the app: Share → Add to Home Screen (iPhone) or menu → Install app (Android).
+3. Open the installed app once while still on the Wi-Fi. On iPhone it has its own storage, so type the pairing code again in
+   its Settings, and do step 5 there.
+
+The pairing code changes every time the relay restarts. To keep one code:
+```bash
+RESCUELINK_TOKEN=CHOOSE-YOUR-CODE npm run lan
+```
+(8–64 letters, digits, `-` or `_`. Anyone who has it can use the relay.)
+
+### 5. Provision every device (required)
+**Devices refuse unsigned, altered or revoked messages, SOS included. Do this before an emergency.**
+1. Command device: Settings → Network security → **Initialize authority**. Note the authority fingerprint.
+2. Command → Teams → **Register team** for each rescue team.
+3. Each other device: Settings → Network security → **Create enrolment request**, and pass the code to the command device.
+4. Command device: paste it, choose the role (and the team for rescue devices) → **Issue bundle**.
+5. Device: paste the bundle, type the fingerprint, **Import bundle**.
+
+Use separate devices or separate browsers for the three roles: two tabs of one browser share the same data.
+
+### 6. Check offline reopen
+Turn on Airplane Mode, force-close the installed app and open it again. The app and its data should still be there.
+For device-to-device messages, turn Wi-Fi back on (internet is still not needed).
+
+## Standby relay (optional)
+Run a second computer with its own relay, then let the first one allow it:
+```bash
+RESCUELINK_STANDBY=https://<standby-IP>:8443 npm run lan
+```
+On each device, paste the standby's pairing link in **Settings → Wi-Fi relay → Standby relay pairing link**.
+The app switches over when the main relay stops answering and re-sends what is waiting. Each phone must also trust the
+standby computer's Root CA. A fixed `RESCUELINK_TOKEN` on the standby avoids re-pasting the link after it restarts.
+
+## Maps
+1. **Online (optional):** Street (OpenStreetMap), Satellite (Esri World Imagery) and Dark (CARTO), chosen on the map.
+   No key is needed. The provider sees which areas are viewed, and each has its own fair-use terms; check them before a real
+   deployment. Build with `VITE_ONLINE_MAP=false` to never contact them.
+2. **Bundled offline world:** country outlines, used automatically when offline or when tiles fail. It has no streets.
+3. **Offline street maps (`.pmtiles`):** vector (Protomaps basemap schema) or raster packs.
+
+To add a `.pmtiles` pack, prepare it while you still have internet, from a source whose licence allows offline use, then either:
+- **Import on one device:** Settings → Offline maps → **Import Offline Map Pack (.pmtiles)**; or
+- **Share from the relay:** copy the file into `server/maps/`, restart `npm run lan`, and download it in Settings → Offline maps
+  on each device.
+
+The pack is stored on the device. No street pack is bundled. Check free storage first: city packs can be large.
+
+Bundled points of interest: hospitals around Hyderabad from OpenStreetMap (unverified) and **SAMPLE** shelters that are
+placeholders, not real shelters. Replace them with your own GeoJSON before real use. See [MAP_DATA_SETUP](docs/MAP_DATA_SETUP.md).
+
+## Field features
+- **QR relay** button (top bar): show waiting packets as QR codes, or scan them with a camera, photo or pasted text.
+- **Hazard zones:** draw them on the command map; they are sent to other devices.
+- **Shelters:** capacity and supply reports from rescue and command.
+- **Voice note:** up to 10 seconds attached to an SOS.
+- **Check-in timer:** optional for rescue teams; the command center shows an overdue alert.
+- **Blackout mode** (◐): dark screen, no animation, less frequent polling.
+- **Notifications and vibration** for high-priority SOS and assignments, where the browser supports them and permission is given.
+- **Languages:** English, Telugu and Hindi for the main citizen and rescue screens and the survival guide.
+  The Telugu and Hindi text still needs review by a native speaker with first-aid knowledge.
+
+## Security in short
+Messages are encrypted with a provisioned network key (AES-GCM) and signed by per-device certificates issued by your command
+device, with revocation. The relay needs the pairing code and does not read or store messages. This is **not end-to-end
+encryption**. Anyone on the Wi-Fi can load the app page, so use a network you control. See [SECURITY](docs/SECURITY.md).
 
 ## Try the mesh on one machine
-Open `http://localhost:5173/?node=citizen` and `http://localhost:5173/?node=command` in two windows (separate databases = separate nodes).
-Generate a network key on the command window (Settings → Network key) and install the code in the other window, then send an SOS from the citizen window.
-It travels over the *Local tabs* dev channel; the status moves to *Received by Command Center* only when the ACK comes back.
+Open `http://localhost:5173/?node=citizen` and `http://localhost:5173/?node=command` in two windows (separate databases).
+Provision as in step 5, then send an SOS. It travels over the *Local tabs* channel, a development aid, not a radio.
+
+## Verification status
+**Verified by software:** 278 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
+real HTTPS relay.
+**Not verified:** a real phone (certificate install, camera QR scanning, microphone, notifications, installed-app reopen),
+physical Bluetooth/LoRa hardware, load and multi-day operation.
+
+## Google Maps (opt-in, off by default)
+Not part of the offline-first design: it is an external API. It stays off unless you create `.env.local` with
+`VITE_GOOGLE_MAPS_API_KEY=your-key`. The key is visible in the built app, and Google sees the map area viewed.
 
 ## Layout
-`src/communication` (manager, transports, router, queue, ack, serializer, encryption, registry, dedup) · `src/database` (Dexie schema v2 + migration, backup) ·
-`src/services` (emergency, assignment, prioritization, maps, simulation, auth, reports, inbound) · `src/pages/{landing,auth,citizen,rescue,command,settings}` ·
-`src/components` · `src/survival-guide` · `public/map-data` · `tests/` · `docs/`.
+`src/communication` (manager, transports, router, queue, pairing, QR relay) · `src/database` (Dexie) · `src/services` (SOS,
+assignment, maps, shelters, hazards, audio, check-in) · `src/pages` · `src/components` · `src/i18n` · `src/survival-guide` ·
+`server/` (relay, certificates, map packs) · `public/map-data` · `tests/` · `e2e/` · `docs/`.
 
-Docs: [PROJECT_AUDIT](docs/PROJECT_AUDIT.md) · [HARDWARE_TESTING](docs/HARDWARE_TESTING.md) · [PRODUCTION_READINESS](docs/PRODUCTION_READINESS.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [OFFLINE_SETUP](docs/OFFLINE_SETUP.md) · [COMMUNICATION_PROTOCOL](docs/COMMUNICATION_PROTOCOL.md) · [MESH_NETWORK](docs/MESH_NETWORK.md) ·
-[LORA_HARDWARE_INTEGRATION](docs/LORA_HARDWARE_INTEGRATION.md) · [BLUETOOTH_INTEGRATION](docs/BLUETOOTH_INTEGRATION.md) · [MAP_DATA_SETUP](docs/MAP_DATA_SETUP.md) · [SECURITY](docs/SECURITY.md) · [TESTING](docs/TESTING.md)
-
-## Validation status (phase 3) — verified vs. not verified
-**Verified (automated, software only):** 212 unit/integration tests; 17 Chromium E2E tests incl. a *clean-machine offline install* (fresh profile → prepare once → browser closed → relaunched with the network OFF → all three portals → SOS → assignment → completion → zero off-origin requests), browser restart, multi-tab, partition recovery, GPS, XSS/CSP, simulation isolation, and a 3-viewport responsive audit; WebKit smoke passes. Key lifecycle (enrol, rotate, grace, retire, downgrade refusal, revocation, lost device, replaced authority, offline-for-days, revoked-while-offline), backups (encrypted, tamper/passphrase/rollback/atomicity, revocations and audit log survive restore), storage exhaustion, DB open failure/salvage/reset.
-**Not verified:** any physical Bluetooth/LoRa hardware (adapters tested against mocks only); Firefox (the Playwright Firefox build could not launch in the test environment — untested); iOS/Android devices; load/soak; multi-day field operation. **Not certified for life-critical use.**
-**Known test caveat:** under heavy host load, 2 of 8 repeated runs of the two longest E2E specs stalled on page-load/render timeouts (no assertion about behaviour failed); the final full run was green apart from Firefox.
-
-## Online map
-While online, maps show the whole world using free OpenStreetMap tiles (no key). The OpenStreetMap server sees which areas are viewed,
-and its tiles are for light use only (no bulk or offline saving). Build with `VITE_ONLINE_MAP=false` to switch this off.
-
-## Google Maps (optional)
-To show Google Maps while online, create `.env.local` with
-`VITE_GOOGLE_MAPS_API_KEY=your-key` and restart (rebuild for production). Enable "Maps JavaScript API" and billing in Google Cloud,
-and restrict the key to your site's address: it is visible in the built app. Offline, or if Google refuses the key, the built-in
-Leaflet map is used. While the Google map is shown, Google receives the map area being viewed.
-
-## Local Wi-Fi link (real device-to-device, no internet, no hardware)
-1. On a laptop, run `npm run lan`.
-2. Connect phones and laptops to the same Wi-Fi or phone hotspot and open the printed `https://…:8443` address on each.
-   Accept the certificate warning (it is generated on your laptop).
-3. Open Citizen on one device and Command on another; the status bar shows "Wi-Fi link: device in reach".
-
-An SOS reaches the command device straight away. Acknowledgements, assignments and status updates are only accepted from
-provisioned devices: set up the authority on the command device and provision the others in Settings (this is deliberate).
-Anyone on that Wi-Fi can open the app and unprovisioned SOS messages are not encrypted, so use a network you control.
-The allowed web page is the relay itself; the laptop must stay on while it is used.
+Docs: [ARCHITECTURE](docs/ARCHITECTURE.md) · [OFFLINE_SETUP](docs/OFFLINE_SETUP.md) · [SECURITY](docs/SECURITY.md) ·
+[COMMUNICATION_PROTOCOL](docs/COMMUNICATION_PROTOCOL.md) · [MESH_NETWORK](docs/MESH_NETWORK.md) · [MAP_DATA_SETUP](docs/MAP_DATA_SETUP.md) ·
+[BLUETOOTH_INTEGRATION](docs/BLUETOOTH_INTEGRATION.md) · [LORA_HARDWARE_INTEGRATION](docs/LORA_HARDWARE_INTEGRATION.md) ·
+[HARDWARE_TESTING](docs/HARDWARE_TESTING.md) · [TESTING](docs/TESTING.md) · [PRODUCTION_READINESS](docs/PRODUCTION_READINESS.md) ·
+[PROJECT_AUDIT](docs/PROJECT_AUDIT.md)

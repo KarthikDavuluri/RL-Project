@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { forwardRef, useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { X } from 'lucide-react'
@@ -44,7 +45,8 @@ export const AvailBadge = ({ a }: { a: Availability }) => <Badge className={{ AV
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [open, onClose])
-  return (
+  // rendered on <body>: a blurred header or card would otherwise trap the "fixed" dialog inside itself
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div key="modal" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.22 }}
@@ -56,7 +58,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
             {children}
           </motion.div>
         </motion.div>)}
-    </AnimatePresence>)
+    </AnimatePresence>, document.body)
 }
 export const Empty = ({ children }: { children: ReactNode }) => <div className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">{children}</div>
 export const Notice = ({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'danger' | 'ok'; children: ReactNode }) => (

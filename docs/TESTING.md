@@ -27,3 +27,6 @@
 ## Phase 3
 Unit/integration: **212** (26 files): adds `security/recovery` (certificates, revoked+backup, scenarios A–E, authority recovery), `communication/reliability`, `recovery/backup-recovery`, half-applied ACK repair. E2E (Playwright, `npm run e2e`): **19 tests** — `clean-install` (offline relaunch), `full-journey` (citizen/rescue/command, reports, encrypted backup+restore), `journey`, `resilience`, `security`, `responsive` (desktop/tablet/mobile) on Chromium; `compat` smoke on Chromium and WebKit (Firefox could not be launched here). Screenshots from the responsive audit are written to `e2e-screenshots/` (git-ignored).
 Run order: `npm run verify` (build + unit) then `npm run e2e` (builds and serves the production build itself), or `npm run verify:all`.
+
+## Phase 4
+Unit/integration: **278**. Adds `security/strict-signing`, `server/relay` (pairing token, range requests, setup page), `server/certs` (Root CA and SAN), and `features/` (relay link and failover, field operations, maps, languages and labels).

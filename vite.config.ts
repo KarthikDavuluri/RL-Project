@@ -9,7 +9,7 @@ import path from 'node:path'
 function csp(google: boolean, osm: boolean) {
   const g = google ? ['*.googleapis.com', '*.gstatic.com', '*.google.com', '*.ggpht.com', '*.googleusercontent.com'].map((h) => ` https://${h}`).join('') : ''
   const fonts = google ? ' https://fonts.googleapis.com' : ''
-  return `default-src 'self'; script-src 'self'${g}${google ? ' blob:' : ''}; style-src 'self' 'unsafe-inline'${fonts}; img-src 'self' data: blob:${osm ? ' https://tile.openstreetmap.org' : ''}${g}; font-src 'self'${google ? ' https://fonts.gstatic.com' : ''}; connect-src 'self'${g}${google ? ' data: blob:' : ''}; worker-src 'self'${google ? ' blob:' : ''}; ${google ? 'frame-src https://*.google.com; ' : ''}manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'`
+  return `default-src 'self'; script-src 'self'${g}${google ? ' blob:' : ''}; style-src 'self' 'unsafe-inline'${fonts}; img-src 'self' data: blob:${osm ? ' https://tile.openstreetmap.org https://server.arcgisonline.com https://*.basemaps.cartocdn.com' : ''}${g}; font-src 'self'${google ? ' https://fonts.gstatic.com' : ''}; connect-src 'self'${g}${google ? ' data: blob:' : ''}; worker-src 'self'${google ? ' blob:' : ''}; ${google ? 'frame-src https://*.google.com; ' : ''}manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'`
 }
 
 export default defineConfig(({ mode }) => ({
@@ -25,10 +25,12 @@ export default defineConfig(({ mode }) => ({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['icons/*.svg', 'map-data/*.json', 'survival-guide/*.json'],
+      includeAssets: ['icons/*.svg', 'icons/*.png', 'map-data/*.json', 'survival-guide/*.json'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,geojson}'],
         navigateFallback: '/index.html',
+        // these are answered by the relay itself and must not be swallowed by the offline app shell
+        navigateFallbackDenylist: [/^\/setup/, /^\/relay\//, /^\/rootca\./, /^\/maps\//],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Local map tiles are cached in IndexedDB by the app, never fetched remotely.
         runtimeCaching: [],
@@ -41,7 +43,12 @@ export default defineConfig(({ mode }) => ({
         background_color: '#0b0a0a',
         display: 'standalone',
         start_url: '/',
-        icons: [{ src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+        icons: [
+          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+        ],
       },
     }),
   ],

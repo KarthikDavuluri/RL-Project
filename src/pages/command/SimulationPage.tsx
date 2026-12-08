@@ -40,7 +40,7 @@ export default function SimulationPage() {
   const downCount = snap.nodes.filter((n) => !n.up).length, downLinks = snap.links.filter((l) => !l.up).length
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border-2 border-dashed border-violet/60 bg-violet/10 p-3 text-center text-sm font-semibold tracking-wide text-violet-200"><FlaskConical className="mr-2 inline" size={16} />SIMULATION MODE — virtual nodes only. Nothing here is saved to the operational database or sent over any real transport.</div>
+      <div className="rounded-2xl border-2 border-dashed border-violet/60 bg-violet/10 p-3 text-center text-sm font-semibold tracking-wide text-violet-200"><FlaskConical className="mr-2 inline" size={16} />Disaster Simulator (Virtual Nodes) · SIMULATION MODE — virtual nodes only. Nothing here is saved to the operational database or sent over any real transport.</div>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_330px]">
         <Card className="overflow-hidden p-0">

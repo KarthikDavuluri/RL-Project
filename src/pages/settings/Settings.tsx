@@ -8,6 +8,9 @@ import { download, fmtTime } from '@/utils/format'
 import { SecurityPanel } from '@/components/security/SecurityPanel'
 import { importTiles, deletePackage } from '@/services/maps/tiles'
 import { importGeoJson } from '@/services/maps/geojsonImport'
+import { importPmtiles, listRelayPacks, downloadRelayPack, type RelayPack } from '@/services/maps/pmtilesPacks'
+import { RelayPanel } from '@/components/communication/RelayPanel'
+import { DevicePrefs } from '@/components/ui/DevicePrefs'
 import { LOGIN_ENABLED } from '@/config'
 import { provisionCommandOperator, changePassword, verifyCurrentPassword } from '@/services/auth'
 import { renamePackage, coverageAt } from '@/services/maps/coverage'
@@ -26,6 +29,8 @@ export function SettingsPage() {
   const [pass, setPass] = useState({ bk: '', re: '', old: '', nw: '' }), [rename, setRename] = useState<{ id: string; name: string } | null>(null)
   const [localOpt, setLocalOpt] = useState<boolean | null>(null)
   const [op, setOp] = useState({ u: '', n: '', p: '' }), [mapName, setMapName] = useState('')
+  const packInput = useRef<HTMLInputElement>(null)
+  const [relayPacks, setRelayPacks] = useState<RelayPack[] | null>(null)
   const tileInput = useRef<HTMLInputElement>(null), geoInput = useRef<HTMLInputElement>(null), restoreInput = useRef<HTMLInputElement>(null)
   const guard = (fn: () => Promise<void>) => async () => { try { await fn() } catch (e) { say('danger', (e as { issues?: { message: string }[] }).issues?.[0]?.message ?? (e as Error).message) } }
   return (
@@ -37,8 +42,18 @@ export function SettingsPage() {
 
       <SecurityPanel />
 
+      <RelayPanel />
+
+      <DevicePrefs />
+
       <Card id="maps"><CardTitle>Offline maps</CardTitle>
-        <p className="mb-3 text-sm text-muted">Import tile pyramids (<code>z/x/y.png</code> folder) and GeoJSON (shelters, hospitals, zones, roads) <b>before</b> an emergency. Tiles are stored in this device's database; the app never requests tiles from the internet.</p>
+        <p className="mb-3 text-sm text-muted">Import tile pyramids (<code>z/x/y.png</code> folder) and GeoJSON (shelters, hospitals, zones, roads) <b>before</b> an emergency. Tiles are stored in this device's database; imported packs are never uploaded anywhere. Online map layers are used only while the device is online.</p>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <input ref={packInput} type="file" accept=".pmtiles" hidden aria-label="Map pack file" onChange={guard(async () => { const f = packInput.current?.files?.[0]; if (!f) return; say('info', `Importing ${f.name}…`); const p = await importPmtiles(mapName.trim() || f.name, f); say('ok', `Imported ${p.name}: ${p.description}.`); if (packInput.current) packInput.current.value = '' })} />
+          <Button size="sm" onClick={() => packInput.current?.click()}>Import Offline Map Pack (.pmtiles)</Button>
+          <Button size="sm" variant="ghost" onClick={guard(async () => { const list = await listRelayPacks(); setRelayPacks(list); if (!list.length) say('info', 'No map packs offered. Open the app from the relay and put .pmtiles files in server/maps/ on that computer.') })}>Check relay for map packs</Button>
+        </div>
+        {!!relayPacks?.length && <ul className="mb-3 space-y-1 text-sm">{relayPacks.map((r) => <li key={r.name} className="flex flex-wrap items-center justify-between gap-2"><span>{r.name} <span className="text-xs text-muted">{(r.size / 1048576).toFixed(1)} MB</span></span><Button size="sm" variant="secondary" onClick={guard(async () => { say('info', `Downloading ${r.name} from the relay…`); const p = await downloadRelayPack(r.name); say('ok', `${p.name} is stored on this device and works offline.`) })}>Save on this device</Button></li>)}</ul>}
         <div className="mb-3 flex flex-wrap items-end gap-2"><Field label="Package name"><Input value={mapName} onChange={(e) => setMapName(e.target.value)} placeholder="e.g. City centre z10-16" /></Field>
           <input ref={tileInput} type="file" multiple hidden {...({ webkitdirectory: '' } as object)} onChange={guard(async () => { const fs = Array.from(tileInput.current?.files ?? []); if (!fs.length) return; say('info', `Importing ${fs.length} files…`); const p = await importTiles(mapName.trim() || 'Tile package', fs.map((f) => ({ path: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name, blob: f }))); say('ok', `Imported ${p.tileCount} tiles (z${p.minZoom}–${p.maxZoom}).`); if (tileInput.current) tileInput.current.value = '' })} />
           <Button size="sm" onClick={() => tileInput.current?.click()}>Import tile folder…</Button>

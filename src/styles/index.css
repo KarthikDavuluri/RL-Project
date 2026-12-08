@@ -82,6 +82,7 @@ button, a, [role='tab'], summary { transition: transform 0.25s var(--ease-out), 
 /* Light street map, like the maps people already know. Kept last so it wins over the dark app chrome. */
 div.leaflet-container { background: #aab9c9; }
 div.leaflet-container .rl-grid-label { color: #5f6368; text-shadow: 0 0 3px #fff; }
+.rl-country div { transform: translate(-50%, -50%); width: max-content; font: 600 11px/1 Inter, system-ui, sans-serif; color: #5b6168; text-shadow: 0 0 3px #fff; pointer-events: none }
 .leaflet-bar a, .leaflet-bar a:hover, .leaflet-touch .leaflet-bar a { background: #fff; color: #3c4043; border-bottom-color: #e3e5e8; }
 .leaflet-bar a:hover { background: #f1f3f4; }
 .leaflet-bar, .leaflet-touch .leaflet-bar { border: 0; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
@@ -92,3 +93,12 @@ div.leaflet-container .leaflet-control-attribution { background: rgba(255,255,25
 .leaflet-container .rl-place-city, .leaflet-container .rl-place-town { color: #202124; }
 .leaflet-container .rl-poi { border-radius: 50%; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 .rl-road div { display: inline-block; transform: translate(-50%, -50%); white-space: nowrap; font: 500 10px/1 var(--font-sans); color: #4a4f55; text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; pointer-events: none }
+
+/* Blackout / low-battery mode: nothing moves, nothing blurs, the screen is dimmed. */
+.rl-blackout *, .rl-blackout *::before, .rl-blackout *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; scroll-behavior: auto !important }
+.rl-blackout body { background: #000 }
+.rl-blackout body::after { content: ''; position: fixed; inset: 0; background: #000; opacity: .38; pointer-events: none; z-index: 2147483647 }
+
+/* Drawing a danger area: markers and areas let the tap through to the map. */
+.rl-drawing .leaflet-marker-icon, .rl-drawing .leaflet-overlay-pane path { pointer-events: none !important }
+.rl-drawing { cursor: crosshair }

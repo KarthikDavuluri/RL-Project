@@ -10,7 +10,8 @@
    | Rescue | Safari on the Mac | `https://localhost:8443/rescue` |
    | Citizen | Phone | `https://Karthiks-MacBook-Air.local:8443/citizen` |
 
-   Accept the certificate warning (Advanced, then Proceed or "visit this website"). Don't use private/incognito mode.
+   On the phone, first install the relay's certificate from `https://<Mac-IP>:8443/setup` (README, *Test on a real phone*); older certificate trust no longer applies. On the Mac, accept the warning (Advanced, then Proceed). Don't use private/incognito mode.
+   **Pair all three:** open `https://localhost:8443/setup` on the Mac, scan the QR with the phone, and type the code in **Settings → Wi-Fi relay** in Chrome and Safari. The code changes at every restart; to keep one, start with `RESCUELINK_TOKEN=YOURCODE123 npm run lan` (choose your own).
    If the phone can't open the `.local` address, use the IP address the terminal prints, and then set up on the same network you will use on Monday.
 3. **Command → Settings:** press **Initialize authority**. Note the "Authority xxxx-xxxx-xxxx-xxxx" fingerprint.
 4. **Command → Teams → Register team:** name it `Alpha Rescue`.
@@ -27,7 +28,7 @@ After setup: don't press the Citizen / Rescue / Command switcher on these three 
 
 ## Monday: demo script (about 5 minutes)
 
-Start: join the Mac and phone to the same Wi-Fi or hotspot, run `npm run lan`, reload all three pages.
+Start: join the Mac and phone to the same Wi-Fi or hotspot, run `npm run lan` with the same `RESCUELINK_TOKEN` as in setup, reload all three pages.
 Check the phone shows **Wi-Fi link: device in reach**.
 
 | # | Do | Say |
@@ -52,11 +53,13 @@ Check the phone shows **Wi-Fi link: device in reach**.
 - **Is it a real mesh?** "The routing rules are implemented and tested. The live demo uses a Wi-Fi relay, which is a star network. Direct phone-to-phone mesh is not possible from a web page, so it is our next phase."
 - **Does it work without internet?** "Yes, over a local network. The laptop runs the relay."
 - **What if the laptop is off?** "SOS stays saved on the phone and is sent when the link returns. The relay is a single point of failure today."
-- **Is it secure?** "Provisioned devices sign and encrypt messages. It is not certified for life-critical use."
+- **Is it secure?** "Only provisioned devices are accepted: messages are signed and encrypted, and the relay needs a pairing code. It is not certified for life-critical use."
 - **Login?** "Login pages exist but are switched off for the demo."
 
 ## If something fails
 
 - Reload all three pages; check the terminal is still running.
+- "Pairing needed": enter the code the terminal prints in Settings → Wi-Fi relay.
+- SOS not arriving: the sending device must be provisioned (step 5).
 - Phone can't connect: same network? Guest Wi-Fi often blocks devices; use a hotspot. Allow incoming connections if macOS asks.
 - Backup: show everything on the Mac with `npm run dev`, and take a screen recording of a successful practice run tonight.

@@ -9,7 +9,10 @@ let installed = false
 /** Only when the owner configured a Google Maps key: the map script's own requests to Google are let through. Everything else stays blocked. */
 const GOOGLE_HOST = /(^|\.)(googleapis\.com|gstatic\.com|google\.com|ggpht\.com|googleusercontent\.com)$/
 export const allowedForMaps = (x: URL, key: string) => !!key && x.protocol === 'https:' && GOOGLE_HOST.test(x.hostname)
-const external = (u: string) => { try { const x = new URL(u, globalThis.location?.href ?? 'http://localhost'); return /^https?:$/.test(x.protocol) && !allowedForMaps(x, GOOGLE_MAPS_KEY) && x.origin !== (globalThis.location?.origin ?? 'http://localhost') } catch { return false } }
+/** The one standby relay the user configured (a local-network address, validated by the pairing code that stores it). */
+const relayOrigins = new Set<string>()
+export const allowRelayOrigin = (origin: string) => { relayOrigins.add(origin) }
+const external = (u: string) => { try { const x = new URL(u, globalThis.location?.href ?? 'http://localhost'); return /^https?:$/.test(x.protocol) && !relayOrigins.has(x.origin) && !allowedForMaps(x, GOOGLE_MAPS_KEY) && x.origin !== (globalThis.location?.origin ?? 'http://localhost') } catch { return false } }
 export function installNetworkGuard() {
   if (installed || typeof window === 'undefined') return
   installed = true

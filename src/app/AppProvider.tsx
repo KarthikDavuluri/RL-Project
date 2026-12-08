@@ -15,7 +15,13 @@ import { installInboundHandlers } from '@/services/inbound'
 import { recoverOrphanSOS } from '@/services/emergency'
 import { tryOpen, requestPersistence, type OpenResult } from '@/database/maintenance'
 import { installNetworkGuard } from './networkGuard'
+import { seedDefaultPois } from '@/services/maps/defaultPois'
 import { lastKnownFix } from '@/hooks/useGeolocation'
+import { setRelayToken, takePairingFromUrl } from '@/communication/pairing'
+import { getPrefs, loadPrefs, subscribePrefs } from './prefs'
+import { raiseAlert, type AlertKind } from '@/services/alerts'
+import { rebroadcastHazards } from '@/services/hazards'
+import { rebroadcastShelters } from '@/services/shelters'
 
 export interface Toast { id: string; title: string; body: string }
 interface Ctx {
@@ -41,7 +47,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const transports = useMemo(() => ({ bluetooth: new BluetoothTransport(), lora: new LoRaTransport(), local: new LocalTabTransport(), wifi: new WifiRelayTransport() }), [])
   const mgrRef = useRef<CommunicationManager | null>(null)
   const offHandlers = useRef<(() => void) | null>(null)
-  const toast = useCallback((title: string, body: string) => setToasts((t) => [...t.slice(-3), { id: uid('t'), title, body }]), [])
+  const toast = useCallback((title: string, body: string, alert?: AlertKind) => {
+    setToasts((t) => [...t.slice(-3), { id: uid('t'), title, body }])
+    if (alert) void raiseAlert(alert, title, body)
+  }, [])
 
   const refreshAuth = useCallback(async () => {
     setNeedsSetup(!(await auth.hasAdmin()))
@@ -54,7 +63,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     addEventListener('online', on); addEventListener('offline', off)
     void requestPersistence()
     refreshAuthRef.current = refreshAuth
-    tryOpen().then(async (r) => { if (r.ok) await refreshAuth(); else setDbError(r) }).finally(() => setReady(true))
+    const pairing = takePairingFromUrl() // from the relay's setup QR code; read before any redirect can drop it
+    tryOpen().then(async (r) => {
+      if (!r.ok) return setDbError(r)
+      if (pairing) await setRelayToken(pairing).catch(() => undefined)
+      await loadPrefs().catch(() => undefined)
+      await refreshAuth(); void seedDefaultPois().catch(() => undefined)
+    }).finally(() => setReady(true))
     const idle = setInterval(() => { if (!auth.readSession()) setUser(null) }, 15_000)
     const touch = () => auth.touchSession()
     for (const ev of ['click', 'keydown']) addEventListener(ev, touch)
@@ -74,6 +89,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         nodeId, nodeType: user.role === 'CITIZEN' ? 'CITIZEN' : user.role === 'RESCUE_TEAM' ? 'RESCUE_TEAM' : 'COMMAND_CENTER', name: user.displayName,
         transports: [transports.bluetooth, transports.lora, transports.local, transports.wifi], aliases: () => alias,
         position: () => { const f = lastKnownFix(); return f ? { lat: f.lat, lng: f.lng } : undefined },
+        requireSignature: true, // unsigned, tampered or revoked packets never reach the database
       })
       await m.start()
       if (cancelled) { m.stop(); return }
@@ -82,7 +98,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       offHandlers.current = installInboundHandlers(m, toast)
       mgrRef.current = m; setComm(m)
       // no SOS may vanish silently: re-queue anything saved but not queued (crash, quota, expiry), now and every minute
-      const rec = () => { void recoverOrphanSOS(m).catch(() => undefined) }; rec(); const rt = setInterval(rec, 60_000); const stopOld = m.stop.bind(m); m.stop = () => { clearInterval(rt); stopOld() }
+      const rec = () => { void recoverOrphanSOS(m).catch(() => undefined) }; rec(); const rt = setInterval(rec, 60_000)
+      // devices that joined late still learn the current hazards and shelter reports
+      const share = () => {
+        if (user.role === 'COMMAND_CENTER') void rebroadcastHazards(m).catch(() => undefined)
+        if (user.role !== 'CITIZEN') void rebroadcastShelters(m).catch(() => undefined)
+      }
+      const st = setInterval(share, 5 * 60_000)
+      const offResync = transports.wifi.onResync(() => { void m.expedite(0); share() })
+      const power = () => { const on = getPrefs().blackout; m.setPowerSave(on); transports.wifi.setPowerSave(on) }
+      power(); const offPower = subscribePrefs(power)
+      const stopOld = m.stop.bind(m); m.stop = () => { clearInterval(rt); clearInterval(st); offResync(); offPower(); stopOld() }
       m.subscribe(setSnapshot)
     })()
     return () => { cancelled = true }

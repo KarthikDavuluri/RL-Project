@@ -8,6 +8,7 @@ import { useApp } from '@/app/AppProvider'
 import { acknowledgeEmergency, closeEmergency, overrideSeverity, sendInstruction } from '@/services/emergency'
 import { assignTeam, teamAddress } from '@/services/assignment'
 import { fmtTime } from '@/utils/format'
+import { VoiceClip } from './VoiceClip'
 
 export function IncidentPanel({ id, onClose }: { id: string; onClose?: () => void }) {
   const { comm, user } = useApp()
@@ -35,6 +36,7 @@ export function IncidentPanel({ id, onClose }: { id: string; onClose?: () => voi
         <dt className="text-muted">Battery</dt><dd>{e.battery ?? 'n/a'}{e.battery !== undefined && '%'}</dd><dt className="text-muted">Received</dt><dd>{fmtTime(e.createdAt)}</dd>
         <dt className="text-muted">Origin node</dt><dd className="truncate font-mono text-xs">{e.originNodeId}</dd></dl>
       {e.description && <p className="rounded-lg bg-white/5 p-2 text-sm">{e.description}</p>}
+      <VoiceClip emergencyId={e.id} originNodeId={e.originNodeId} />
       <div className="text-xs text-muted">Rules: {e.priorityRules.join(' · ')}</div>
       {err && <Notice tone="danger">{err}</Notice>}{ok && <Notice tone="ok">{ok}</Notice>}
       <div className="grid gap-3">

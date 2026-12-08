@@ -13,6 +13,7 @@ import { cn } from '@/utils/cn'
 import { TopologyView } from '@/components/communication/TopologyView'
 import { Diagnostics } from '@/components/communication/Diagnostics'
 import { REGIONS } from '@/communication/LoRaRegions'
+import { TransportModes } from '@/components/communication/TransportModes'
 
 function TransportCard({ t, icon }: { t: Transport; icon: React.ReactNode }) {
   const { snapshot } = useApp(); const s = snapshot?.transports[t.id] ?? t.getStatus(); const cap = t.getCapabilities()
@@ -37,6 +38,7 @@ export default function Network() {
   const applyCfg = () => { setCfgErr(''); setCfgOk(false); try { const l = transports.lora as LoRaTransport; l.setRegion(region); l.configure(cfg); void setSetting('lora.config', { ...cfg, region }); setCfgOk(true) } catch (e) { setCfgErr((e as Error).message) } }
   return (
     <div className="space-y-4"><h1 className="text-2xl font-semibold">Communication network</h1>
+      <Card><CardTitle>Transport modes</CardTitle><TransportModes /></Card>
       <Notice>Only transports with verified hardware count as real links. "Local tabs" is a same-device development channel and is never shown as Bluetooth or LoRa.</Notice>
       <div className="grid gap-4 lg:grid-cols-3"><TransportCard t={transports.bluetooth} icon={<Bluetooth size={18} className="text-accent" />} /><TransportCard t={transports.lora} icon={<Radio size={18} className="text-accent" />} /><TransportCard t={transports.local} icon={<Laptop size={18} className="text-accent" />} /></div>
       <TopologyView />

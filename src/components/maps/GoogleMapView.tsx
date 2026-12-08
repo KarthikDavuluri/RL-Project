@@ -40,7 +40,7 @@ export function GoogleMapView({ markers, center, zoom, route, showZones = true, 
   }, [api, markers])
   useEffect(() => {
     if (!api || !showZones) return
-    const layers = (zoneRows ?? []).map((z) => { const data = new api.maps.Data({ map: api.map }); data.addGeoJson({ type: 'Feature', properties: {}, geometry: z.geojson }); data.setStyle({ strokeColor: '#ef4444', strokeWeight: 1.5, fillColor: '#ef4444', fillOpacity: 0.12 }); return data })
+    const layers = (zoneRows ?? []).filter((z) => !z.removed).map((z) => { const data = new api.maps.Data({ map: api.map }); data.addGeoJson({ type: 'Feature', properties: {}, geometry: z.geojson }); data.setStyle({ strokeColor: '#ef4444', strokeWeight: 1.5, fillColor: '#ef4444', fillOpacity: 0.12 }); return data })
     return () => layers.forEach((l) => l.setMap(null))
   }, [api, zoneRows, showZones])
   useEffect(() => {

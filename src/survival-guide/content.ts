@@ -1,5 +1,7 @@
 /** Static offline handbook. Rule-based: the emergency type selects predefined instructions. No AI involved. */
 import type { EmergencyCategory } from '@/types'
+import { GUIDE_TE } from './content.te'
+import { GUIDE_HI } from './content.hi'
 export interface GuideSection { id: string; title: string; summary: string; before?: string[]; during: string[]; after?: string[]; warnings?: string[] }
 
 export const GUIDE: GuideSection[] = [
@@ -35,4 +37,5 @@ export const CATEGORY_GUIDE: Record<EmergencyCategory, string[]> = {
   MEDICAL: ['firstaid', 'comms'], FIRE: ['fire', 'firstaid', 'comms'], FLOOD: ['flood', 'water', 'shelter', 'comms'], EARTHQUAKE: ['earthquake', 'firstaid', 'collapse', 'comms'],
   BUILDING_COLLAPSE: ['collapse', 'firstaid', 'comms'], TRAPPED_PERSON: ['collapse', 'firstaid', 'comms'], FOOD_WATER: ['water', 'food', 'shelter', 'comms'], OTHER: ['comms', 'shelter', 'firstaid'],
 }
-export const sectionById = (id: string) => GUIDE.find((g) => g.id === id)
+export const guideFor = (lang: 'en' | 'te' | 'hi'): GuideSection[] => (lang === 'te' ? GUIDE_TE : lang === 'hi' ? GUIDE_HI : GUIDE)
+export const sectionById = (id: string, lang: 'en' | 'te' | 'hi' = 'en') => guideFor(lang).find((g) => g.id === id)

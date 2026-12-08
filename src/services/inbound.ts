@@ -6,10 +6,15 @@ import type { CommunicationManager, InboundMeta } from '@/communication/Communic
 import type { WireMessage } from '@/communication/schema'
 import type { Emergency, EmergencyCategory, EmergencyStatus, Severity, AssignmentStatus, Availability, InjuryLevel, CommPriority } from '@/types'
 import { prioritize } from './prioritization'
+import { applyHazard, type HazardPayload } from './hazards'
+import { applyShelterStatus, type ShelterReport } from './shelters'
+import { receiveChunk, type AudioChunk } from './audio'
+import type { AlertKind } from './alerts'
 
 type P = Record<string, any>
 
-export function installInboundHandlers(comm: CommunicationManager, notify?: (title: string, body: string) => void) {
+/** `alert` marks news worth vibrating / notifying about, not just a toast. */
+export function installInboundHandlers(comm: CommunicationManager, notify?: (title: string, body: string, alert?: AlertKind) => void) {
   const db = getDb()
   // Delivery status is driven ONLY by real events: enqueue -> QUEUED, medium accepted the frame -> TRANSMITTING.
   const offQueue = comm.onQueueEvent((e) => {
@@ -33,7 +38,7 @@ export function installInboundHandlers(comm: CommunicationManager, notify?: (tit
           status: 'RECEIVED_BY_COMMAND', originNodeId: m.sourceNodeId, verified: meta.verified, createdAt: m.timestamp, updatedAt: now, isOutgoing: false,
         }
         await upsertEmergency(e)
-        notify?.(`New SOS (${pr.severity})`, `${p.name} — ${p.category}`)
+        notify?.(`New SOS (${pr.severity})`, `${p.name} — ${p.category}`, pr.severity === 'CRITICAL' || pr.severity === 'HIGH' ? 'sos' : undefined)
         break
       }
       case 'ACK': {
@@ -70,7 +75,7 @@ export function installInboundHandlers(comm: CommunicationManager, notify?: (tit
             await db.emergencies.add({ id: m.emergencyId, citizenId: em.citizenId ?? 'unknown', name: em.name, category: em.category, peopleAffected: em.peopleAffected, lat: m.latitude, lng: m.longitude, locationSource: 'GPS', locationCapturedAt: em.createdAt, injuryLevel: 'NONE', injuryInfo: em.injuryInfo, selfSeverity: m.severity, computedSeverity: m.severity, priorityRules: pr.rules, description: em.description, battery: em.battery, commPriority: 'NORMAL', status: 'RESCUE_ASSIGNED', assignedTeamId: p.teamId, originNodeId: em.originNodeId, verified: meta.verified, createdAt: em.createdAt, updatedAt: nowIso(), isOutgoing: false })
           }
         })
-        notify?.('New rescue assignment', `${em.name} — ${em.category}`)
+        notify?.('New rescue assignment', `${em.name} — ${em.category}`, 'assignment')
         break
       }
       case 'ASSIGNMENT_RESPONSE': {
@@ -106,9 +111,21 @@ export function installInboundHandlers(comm: CommunicationManager, notify?: (tit
       }
       case 'TEAM_STATUS': {
         if (comm.identity().nodeType !== 'COMMAND_CENTER') break
-        await db.rescueTeams.update(p.teamId, { availability: p.availability as Availability, updatedAt: nowIso(), ...(m.latitude || m.longitude ? { lat: m.latitude, lng: m.longitude, locationAt: m.timestamp } : {}) })
+        const team = await db.rescueTeams.get(p.teamId)
+        // check-in news is only applied if it is newer than what we have; a clock ahead of ours cannot postpone the alarm
+        const checkIn = p.checkInAt && (!team?.checkInAt || p.checkInAt >= team.checkInAt) ? { checkInAt: p.checkInAt < nowIso() ? p.checkInAt as string : nowIso(), checkInEveryMin: p.checkInEveryMin ?? 0 } : {}
+        await db.rescueTeams.update(p.teamId, { availability: p.availability as Availability, updatedAt: nowIso(), ...checkIn, ...(m.latitude || m.longitude ? { lat: m.latitude, lng: m.longitude, locationAt: m.timestamp } : {}) })
         break
       }
+      case 'HAZARD': {
+        const h = m.payload as HazardPayload
+        if (await applyHazard(h)) notify?.(h.removed ? 'Hazard area cleared' : 'New hazard area', h.name, h.removed ? undefined : 'hazard')
+        break
+      }
+      case 'SHELTER_STATUS': await applyShelterStatus(m.payload as ShelterReport); break
+      case 'SOS_AUDIO':
+        if (comm.identity().nodeType === 'COMMAND_CENTER') await receiveChunk(m.emergencyId, m.sourceNodeId, m.payload as AudioChunk)
+        break
       case 'INSTRUCTION': notify?.('Instruction from command', String(p.text).slice(0, 80)); break
     }
   })

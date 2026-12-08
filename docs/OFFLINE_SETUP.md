@@ -6,6 +6,8 @@ Everything below is exercised by `e2e/clean-install.spec.ts`: a brand-new browse
 - Node 20+ and npm (only on the machine that builds/serves the app). Devices need only a modern browser; Chromium-based browsers are required for Web Bluetooth/Web Serial (see Browser support in README).
 - The app must be served from **https or `http://localhost`** (service workers, crypto and Bluetooth/Serial require a secure context). Any static file host works — there is no backend.
 
+Login pages are currently switched off, so skip the account steps below and use the portals directly. Certificate, pairing and phone steps are in the README under *Test on a real phone*.
+
 ## One-time preparation (internet available)
 1. **Build and serve:** `npm ci && npm run build`, then serve `dist/` (`npm run preview` for a local test, or any static host). Nothing in the build references an external URL; production builds ship a strict CSP.
 2. **Install the shell on every device:** open the URL once, wait for the page to load, then reload once. The service worker precaches ~45 files (app, fonts, survival guide, sample GeoJSON). Optionally use the browser's *Install app* (PWA).

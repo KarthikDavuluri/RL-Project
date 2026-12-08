@@ -6,7 +6,7 @@
 | `v` | `1` — other versions are rejected |
 | `messageId`, `emergencyId` | unique ids |
 | `sourceNodeId`, `destinationNodeId` | node id, `command-center`, `*`, or `team:<id>` |
-| `messageType` | SOS, ACK, RELAY_NOTICE, ASSIGNMENT, ASSIGNMENT_RESPONSE, RESCUE_UPDATE, INSTRUCTION, STATUS_UPDATE, HELLO, TEAM_STATUS |
+| `messageType` | SOS, ACK, RELAY_NOTICE, ASSIGNMENT, ASSIGNMENT_RESPONSE, RESCUE_UPDATE, INSTRUCTION, STATUS_UPDATE, HELLO, TEAM_STATUS, KEY_UPDATE, REVOCATION, HAZARD, SHELTER_STATUS, SOS_AUDIO |
 | `timestamp` | ISO-8601; replay window 72 h, future skew 10 min |
 | `latitude`, `longitude`, `severity` | header fields (plaintext — visible to relays) |
 | `payload` | per-type schema (validated after decryption). When encrypted it is `{}` and `enc = {iv, ct}` carries AES-GCM(payload) |
@@ -20,10 +20,10 @@
 `'R''L' | ver(1) | len(2,BE) | CRC-16/CCITT(2,BE) | body`. Fragment (MTU-limited links, e.g. LoRa 200 B): `'R''F' | frameId | idx | total | chunk`, reassembled with a 30 s timeout. BLE notifications are re-framed with `FrameStreamParser` (resyncs on garbage).
 
 ## Receive pipeline
-reassemble → frame/CRC → schema → **authenticate** (INVALID dropped; UNSIGNED accepted only for `SOS`, flagged *Unverified*) → freshness → loop check → dedup (persistent) → deliver / forward → decrypt + payload schema → handlers → ACK.
+reassemble → frame/CRC → schema → **authenticate** (INVALID dropped; the app runs with strict signing: every message except HELLO needs a valid signature from a certified, unrevoked sender, otherwise it is dropped and logged, SOS included) → freshness → loop check → dedup (persistent) → deliver / forward → decrypt + payload schema → handlers → ACK.
 
 ## Message types added in phase 2
-`KEY_UPDATE` (authority → one device: new key version wrapped to that device's ECDH key, sealed with the previous key) and `REVOCATION` (authority → `*`: signed CRL). Sender policy once an authority is pinned: ACK/RELAY_NOTICE need any valid certificate (WHO may acknowledge WHAT is checked by `ackAllowed` using the certified role); ASSIGNMENT, INSTRUCTION, STATUS_UPDATE, KEY_UPDATE, REVOCATION need a COMMAND_CENTER certificate; RESCUE_UPDATE, ASSIGNMENT_RESPONSE, TEAM_STATUS need RESCUE_TEAM or COMMAND_CENTER; SOS and HELLO are open (an unsigned SOS is accepted but shown as Unverified).
+`KEY_UPDATE` (authority → one device: new key version wrapped to that device's ECDH key, sealed with the previous key) and `REVOCATION` (authority → `*`: signed CRL). Sender policy once an authority is pinned: ACK/RELAY_NOTICE need any valid certificate (WHO may acknowledge WHAT is checked by `ackAllowed` using the certified role); ASSIGNMENT, INSTRUCTION, STATUS_UPDATE, KEY_UPDATE, REVOCATION need a COMMAND_CENTER certificate; RESCUE_UPDATE, ASSIGNMENT_RESPONSE, TEAM_STATUS need RESCUE_TEAM or COMMAND_CENTER; HELLO is open. SOS is open to any role but must be signed by a certified, unrevoked device (the older open-SOS mode exists only when strict signing is off, which the app does not do).
 
 ## Exactly-once processing
 A message id is recorded as seen only AFTER it was fully processed (and ACKed). A crash/unload mid-processing leaves it unseen, so the sender's retry is processed instead of being silently re-ACKed. If a handler throws, no ACK is sent.
