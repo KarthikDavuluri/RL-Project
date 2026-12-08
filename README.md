@@ -11,7 +11,7 @@ external API or AI is used. The only internet requests are map tiles, and only w
 ```bash
 npm install
 npm run dev          # http://localhost:5173
-npm test             # 286 unit/integration tests (Vitest)
+npm test             # 293 unit/integration tests (Vitest)
 npm run build        # type check + production PWA build
 npm run lan          # build + local HTTPS Wi-Fi relay on port 8443
 npm run e2e          # Playwright tests (first time: npx playwright install chromium webkit firefox)
@@ -22,7 +22,8 @@ Citizen / Rescue / Command switcher.
 ## How messages travel
 | Label in the app | What it really is |
 |---|---|
-| **LAN HTTPS Relay (Live)** | Devices on the same Wi-Fi or hotspot, through your relay computer. A star network, not phone-to-phone mesh |
+| **LAN HTTPS Relay (Live)** | Devices on the same Wi-Fi or hotspot, through your relay computer. A star network |
+| **Direct device link (Live)** | Browsers on the same Wi-Fi or hotspot talking straight to each other (WebRTC, no internet server). The relay introduces them; the link stays up if the relay program stops. Not a radio mesh, and new links need the relay. Rehearsed with desktop browser engines, not yet on a real phone |
 | **Air-Gapped QR Relay (Live)** | Signed packets shown as QR codes and scanned by another device's camera |
 | **BLE / LoRa Adapters (Simulated / Protocol Adapter Only)** | Protocol drivers, tested against mocks only. No bridge firmware is shipped |
 | **Disaster Simulator (Virtual Nodes)** | Virtual devices for training. Nothing is transmitted |
@@ -139,7 +140,7 @@ Open `http://localhost:5173/?node=citizen` and `http://localhost:5173/?node=comm
 Provision as in step 5, then send an SOS. It travels over the *Local tabs* channel, a development aid, not a radio.
 
 ## Verification status
-**Verified by software:** 286 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
+**Verified by software:** 293 Vitest tests; 18 of 19 Playwright tests (the Firefox smoke test cannot launch on the build machine); headless Chromium rehearsals of two and three devices through the
 real HTTPS relay.
 **Not verified:** a real phone (certificate install, camera QR scanning, microphone, notifications, installed-app reopen),
 physical Bluetooth/LoRa hardware, load and multi-day operation.

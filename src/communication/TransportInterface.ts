@@ -1,5 +1,5 @@
 /** 'qr' is not a connected transport: it labels packets that were carried between devices as QR codes. */
-export type TransportId = 'bluetooth' | 'lora' | 'local' | 'wifi' | 'qr'
+export type TransportId = 'bluetooth' | 'lora' | 'local' | 'wifi' | 'mesh' | 'qr'
 export type TransportState = 'UNSUPPORTED' | 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' | 'ERROR'
 
 export interface TransportStatus {
@@ -29,6 +29,8 @@ export interface TransportCapabilities {
   /** Max bytes per write on this medium (frames are fragmented above this). */
   mtu: number
   broadcast: boolean
+  /** true if a frame heard on this link must also be passed on over the same link (the sender may not reach every device). */
+  multiHop?: boolean
   providesSignalInfo: boolean
   /** true if this adapter talks to physical radio hardware. The local-tab transport is false. */
   physicalRadio: boolean

@@ -5,9 +5,12 @@
  */
 import { BaseTransport, type SendResult, type TransportCapabilities } from './TransportInterface'
 import { getRelayConfig, onRelayConfigChange } from './pairing'
+import type { Signal, SignalChannel } from './MeshLinkTransport'
 
 const toB64 = (u: Uint8Array) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) }
 const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+// Introductions for the direct device link share the relay, marked 'RS' so they are never read as protocol frames ('RL'/'RF').
+const isSignal = (u: Uint8Array) => u[0] === 0x52 && u[1] === 0x53
 
 /** `base` is '' for the relay that served this page, or the standby relay's origin. */
 export interface RelayEndpoint { base: string; token: string; name: 'primary' | 'standby' }
@@ -20,7 +23,7 @@ async function configuredEndpoints(): Promise<RelayEndpoint[]> {
 
 type Probe = 'ok' | 'unpaired' | 'absent'
 
-export class WifiRelayTransport extends BaseTransport {
+export class WifiRelayTransport extends BaseTransport implements SignalChannel {
   readonly id = 'wifi' as const
   private es: EventSource | null = null
   private self = Math.random().toString(36).slice(2, 14).padEnd(8, '0')
@@ -32,6 +35,7 @@ export class WifiRelayTransport extends BaseTransport {
   private probe: ReturnType<typeof setInterval> | null = null
   private powerSave = false
   private resync = new Set<() => void>()
+  private signalled = new Set<(s: Signal) => void>()
   private needResync = false
   private offConfig: (() => void) | null = null
 
@@ -93,7 +97,14 @@ export class WifiRelayTransport extends BaseTransport {
       this.peers = Number((ev as MessageEvent).data) || 0; this.show()
       if (this.peers > 0 && this.needResync) { this.needResync = false; for (const cb of this.resync) cb() }
     })
-    es.addEventListener('frame', (ev) => { try { this.emit(fromB64((ev as MessageEvent).data)) } catch { /* corrupt frame: ignored */ } })
+    es.addEventListener('frame', (ev) => {
+      try {
+        const bytes = fromB64((ev as MessageEvent).data)
+        if (!isSignal(bytes)) return this.emit(bytes)
+        const s = JSON.parse(new TextDecoder().decode(bytes.subarray(2))) as Signal
+        for (const cb of this.signalled) cb(s)
+      } catch { /* corrupt frame: ignored */ }
+    })
     es.onopen = () => { if (this.es === es) this.show() }
     es.onerror = () => {
       if (this.es !== es) return
@@ -130,6 +141,16 @@ export class WifiRelayTransport extends BaseTransport {
   async disconnect() {
     this.wanted = false; this.offConfig?.(); this.offConfig = null; this.drop()
     this.setStatus({ state: 'DISCONNECTED', detail: 'Wi-Fi link off', hardwareVerified: false })
+  }
+
+  onSignal(cb: (s: Signal) => void) { this.signalled.add(cb); return () => { this.signalled.delete(cb) } }
+  /** Pass an introduction to the other devices on the relay. Does nothing while no relay is joined. */
+  async signal(s: Signal) {
+    const e = this.current
+    if (!this.es || !e) return
+    const body = new TextEncoder().encode(JSON.stringify(s)), out = new Uint8Array(body.length + 2)
+    out.set([0x52, 0x53]); out.set(body, 2)
+    await fetch(`${e.base}/relay/send?id=${this.self}&token=${encodeURIComponent(e.token)}`, { method: 'POST', body: toB64(out) })
   }
 
   async send(frame: Uint8Array): Promise<SendResult> {

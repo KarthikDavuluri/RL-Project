@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy as reactLazy, useEffect, type ComponentType } from 'react'
 import { ProtectedRoute } from './ProtectedRoute'
 import { Landing } from '@/pages/landing/Landing'
 import { Login } from '@/pages/auth/Login'
@@ -10,6 +10,10 @@ import { useApp } from './AppProvider'
 import { DbRecovery } from '@/components/ui/DbRecovery'
 import { LOGIN_ENABLED } from '@/config'
 import { homeFor } from '@/security/permissions'
+// Pages are loaded on first visit. Once the local relay is joined they are all fetched in advance, so a screen that was
+// never opened still works if the relay computer's server stops while devices stay linked directly.
+const loaders: (() => Promise<unknown>)[] = []
+function lazy<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) { loaders.push(load); return reactLazy(load) }
 
 const CitizenDashboard = lazy(() => import('@/pages/citizen/Dashboard'))
 const SOSPage = lazy(() => import('@/pages/citizen/SOSPage'))
@@ -36,7 +40,9 @@ const Fallback = <div className="p-6 text-sm text-muted">Loading…</div>
 function Home() { const { user } = useApp(); return user && LOGIN_ENABLED ? <Navigate to={homeFor(user.role)} replace /> : <Landing /> }
 
 export function App() {
-  const { dbError } = useApp()
+  const { dbError, snapshot } = useApp()
+  const onRelay = snapshot?.transports.wifi?.state === 'CONNECTED'
+  useEffect(() => { if (onRelay) for (const load of loaders) void load().catch(() => undefined) }, [onRelay])
   if (dbError) return <DbRecovery />
   return (
     <Suspense fallback={Fallback}>

@@ -11,6 +11,7 @@ import { BluetoothTransport } from '@/communication/BluetoothTransport'
 import { LoRaTransport } from '@/communication/LoRaTransport'
 import { WifiRelayTransport } from '@/communication/WifiRelayTransport'
 import { LocalTabTransport } from '@/communication/LocalTabTransport'
+import { MeshLinkTransport } from '@/communication/MeshLinkTransport'
 import { installInboundHandlers } from '@/services/inbound'
 import { recoverOrphanSOS } from '@/services/emergency'
 import { tryOpen, requestPersistence, type OpenResult } from '@/database/maintenance'
@@ -28,7 +29,7 @@ interface Ctx {
   ready: boolean; needsSetup: boolean; user: User | null; comm: CommunicationManager | null; snapshot: CommSnapshot | null
   online: boolean; profile: string; dbError: Extract<OpenResult, { ok: false }> | null; retryDb: () => Promise<void>; toasts: Toast[]; dismissToast: (id: string) => void
   login: (u: string, p: string) => Promise<User>; logout: () => Promise<void>; refreshAuth: () => Promise<void>
-  transports: { bluetooth: BluetoothTransport; lora: LoRaTransport; local: LocalTabTransport; wifi: WifiRelayTransport }
+  transports: { bluetooth: BluetoothTransport; lora: LoRaTransport; local: LocalTabTransport; wifi: WifiRelayTransport; mesh: MeshLinkTransport }
 }
 const AppCtx = createContext<Ctx | null>(null)
 export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Error('AppProvider missing'); return c }
@@ -44,7 +45,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const retryDb = useCallback(async () => { const r = await tryOpen(); setDbError(r.ok ? null : r); if (r.ok) { setReady(true); await refreshAuthRef.current?.() } }, [])
   const refreshAuthRef = useRef<(() => Promise<void>) | null>(null)
   // Transports are device-level singletons: the physical link outlives user sessions.
-  const transports = useMemo(() => ({ bluetooth: new BluetoothTransport(), lora: new LoRaTransport(), local: new LocalTabTransport(), wifi: new WifiRelayTransport() }), [])
+  const transports = useMemo(() => {
+    const wifi = new WifiRelayTransport()
+    return { bluetooth: new BluetoothTransport(), lora: new LoRaTransport(), local: new LocalTabTransport(), wifi, mesh: new MeshLinkTransport({ signals: wifi }) }
+  }, [])
   const mgrRef = useRef<CommunicationManager | null>(null)
   const offHandlers = useRef<(() => void) | null>(null)
   const toast = useCallback((title: string, body: string, alert?: AlertKind) => {
@@ -87,7 +91,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const alias = user.role === 'RESCUE_TEAM' ? [`team:${user.linkedId}`] : user.role === 'CITIZEN' ? [`citizen:${user.linkedId}`] : []
       const m = new CommunicationManager({
         nodeId, nodeType: user.role === 'CITIZEN' ? 'CITIZEN' : user.role === 'RESCUE_TEAM' ? 'RESCUE_TEAM' : 'COMMAND_CENTER', name: user.displayName,
-        transports: [transports.bluetooth, transports.lora, transports.local, transports.wifi], aliases: () => alias,
+        transports: [transports.bluetooth, transports.lora, transports.local, transports.wifi, transports.mesh], aliases: () => alias,
         position: () => { const f = lastKnownFix(); return f ? { lat: f.lat, lng: f.lng } : undefined },
         requireSignature: true, // unsigned, tampered or revoked packets never reach the database…
         allowUnverifiedSos: true, // …except a citizen SOS from a phone that was never set up, which is marked Unverified
@@ -96,6 +100,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled) { m.stop(); return }
       if (await getSetting('local.enabled', true)) await transports.local.connect().catch(() => undefined)
       void transports.wifi.connect() // joins only if this page is served by the local relay
+      void transports.mesh.connect() // links devices directly once the relay has introduced them
       offHandlers.current = installInboundHandlers(m, toast)
       mgrRef.current = m; setComm(m)
       // no SOS may vanish silently: re-queue anything saved but not queued (crash, quota, expiry), now and every minute
@@ -106,10 +111,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (user.role !== 'CITIZEN') void rebroadcastShelters(m).catch(() => undefined)
       }
       const st = setInterval(share, 5 * 60_000)
-      const offResync = transports.wifi.onResync(() => { void m.expedite(0); share() })
+      const offResync = transports.wifi.onResync(() => { void m.expedite(0); share(); transports.mesh.announce() })
+      const offJoined = transports.mesh.onPeerJoined(() => { void m.expedite(0); share() })
       const power = () => { const on = getPrefs().blackout; m.setPowerSave(on); transports.wifi.setPowerSave(on) }
       power(); const offPower = subscribePrefs(power)
-      const stopOld = m.stop.bind(m); m.stop = () => { clearInterval(rt); clearInterval(st); offResync(); offPower(); stopOld() }
+      const stopOld = m.stop.bind(m); m.stop = () => { clearInterval(rt); clearInterval(st); offResync(); offJoined(); offPower(); stopOld() }
       m.subscribe(setSnapshot)
     })()
     return () => { cancelled = true }

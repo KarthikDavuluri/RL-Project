@@ -29,4 +29,4 @@ Unit/integration: **212** (26 files): adds `security/recovery` (certificates, re
 Run order: `npm run verify` (build + unit) then `npm run e2e` (builds and serves the production build itself), or `npm run verify:all`.
 
 ## Phase 4
-Unit/integration: **286**. Adds `security/strict-signing`, `security/unverified-sos`, `server/relay` (pairing token, range requests, setup page), `server/certs` (Root CA and SAN), and `features/` (relay link and failover, field operations, maps, languages and labels).
+Unit/integration: **293**. Includes `communication/mesh-link` (direct device link, with test doubles for WebRTC). Adds `security/strict-signing`, `security/unverified-sos`, `server/relay` (pairing token, range requests, setup page), `server/certs` (Root CA and SAN), and `features/` (relay link and failover, field operations, maps, languages and labels).

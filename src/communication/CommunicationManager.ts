@@ -121,7 +121,7 @@ export class CommunicationManager {
   getSnapshot() { return this.snapshot }
 
   private compute(pending: number, failed: number): CommSnapshot {
-    const tr: CommSnapshot['transports'] = { bluetooth: undefined, lora: undefined, local: undefined, wifi: undefined, qr: undefined }
+    const tr: CommSnapshot['transports'] = { bluetooth: undefined, lora: undefined, local: undefined, wifi: undefined, mesh: undefined, qr: undefined }
     for (const [id, t] of this.transports) tr[id] = t.getStatus()
     const peers = this.registry.online().filter((n) => n.id !== this.opts.nodeId).length
     const anyUp = [...this.transports.values()].some((t) => t.getStatus().state === 'CONNECTED')
@@ -212,7 +212,7 @@ export class CommunicationManager {
         try { framed = encodeMessage(env) } catch (e) { await Q.markFailedAttempt(item, (e as Error).message, true, now); continue }
         const sentOn: TransportId[] = []; let lastErr = ''; let deferred = false
         for (const t of live) {
-          if (item.kind === 'RELAY' && item.envelope.route.length > 1 && this.ingress.get(item.messageId) === t.id && live.length > 1) continue
+          if (item.kind === 'RELAY' && item.envelope.route.length > 1 && this.ingress.get(item.messageId) === t.id && live.length > 1 && !t.getCapabilities().multiHop) continue
           let r: { ok: boolean; error?: string; deferred?: boolean }
           try { r = await t.send(framed) } catch (err) { r = { ok: false, error: `transport crashed: ${(err as Error).message}` } } // a throwing driver is a failed attempt, never a lost message
           if (r.ok) sentOn.push(t.id); else { lastErr = r.error ?? 'send failed'; if (r.deferred) deferred = true }
