@@ -12,6 +12,7 @@
     "typecheck": "tsc -b --noEmit",
     "verify": "npm run build && vitest run",
     "e2e": "playwright test",
+    "e2e:mesh": "playwright test -c playwright.mesh.config.ts",
     "verify:all": "npm run verify && npm run e2e"
   },
   "dependencies": {
