@@ -1,5 +1,5 @@
 /** 'qr' is not a connected transport: it labels packets that were carried between devices as QR codes. */
-export type TransportId = 'bluetooth' | 'lora' | 'local' | 'wifi' | 'mesh' | 'qr'
+export type TransportId = 'bluetooth' | 'lora' | 'local' | 'wifi' | 'mesh' | 'qr' | 'satellite'
 export type TransportState = 'UNSUPPORTED' | 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' | 'ERROR'
 
 export interface TransportStatus {
@@ -36,6 +36,8 @@ export interface TransportCapabilities {
   physicalRadio: boolean
   /** Whether the driver code is implemented (vs. only documented). */
   driverImplemented: boolean
+  /** If set, only these message types are sent on this link (e.g. a paid satellite link carries emergencies only). */
+  carries?: readonly string[]
   requirements: string[]
 }
 /** `deferred`: refused for a transient policy reason (e.g. duty cycle) — the message just waits, it is not a failed attempt. */

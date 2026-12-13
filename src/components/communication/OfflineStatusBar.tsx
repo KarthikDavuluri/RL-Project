@@ -1,4 +1,4 @@
-import { Bluetooth, Radio, Network, WifiOff, Inbox, RefreshCw, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { Bluetooth, Radio, Network, SatelliteDish, WifiOff, Inbox, RefreshCw, ShieldCheck, ShieldAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useApp } from '@/app/AppProvider'
 import { timeAgo } from '@/utils/format'
@@ -34,6 +34,7 @@ export function OfflineStatusBar({ className }: { className?: string }) {
       {s?.transports.mesh?.state === 'CONNECTED' && <Chip icon={<Network size={13} />} label="Direct link" value={s.transports.mesh.detail.replace('Linked directly to ', '')} tone="ok" title="Messages go straight between devices on the same Wi-Fi or hotspot" />}
       <Chip icon={<Bluetooth size={13} />} label="Bluetooth" value={bt.v} tone={bt.t} title={`BLE / LoRa Adapters (Simulated / Protocol Adapter Only). ${s?.transports.bluetooth?.detail ?? ''}`} />
       <Chip icon={<Radio size={13} />} label="LoRa Radio" value={lo.v} tone={lo.t} title={`BLE / LoRa Adapters (Simulated / Protocol Adapter Only). ${s?.transports.lora?.detail ?? ''}`} />
+      {s?.transports.satellite && s.transports.satellite.state !== 'UNSUPPORTED' && s.transports.satellite.state !== 'DISCONNECTED' && (() => { const st = tr(s.transports.satellite); return <Chip icon={<SatelliteDish size={13} />} label="Satellite" value={st.v} tone={st.t} title={`Satellite modem (Iridium SBD) – Protocol Adapter Only, not tested with a real modem. ${s.transports.satellite.detail}`} /> })()}
       <Chip icon={<Network size={13} />} label="Mesh" value={s?.meshActive ? 'Active' : 'Inactive'} tone={s?.meshActive ? 'ok' : 'idle'} title={s ? `${s.peers} peer node(s) heard` : ''} />
       {s?.selfRevoked ? <Chip icon={<ShieldAlert size={13} />} label="Security" value="DEVICE REVOKED" tone="bad" title="The authority revoked this device. Re-enrol it as a new device in Settings." />
         : s && s.keyVersion && s.unknownKeyDrops > 0 ? <Chip icon={<ShieldAlert size={13} />} label="Security" value="key outdated — re-provision" tone="bad" title="Packets sealed with a newer key version were refused. Get a new provisioning bundle (Settings → Network security)." />

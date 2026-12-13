@@ -78,7 +78,7 @@ describe('offline alerts', () => {
 
 describe('honest labels and installable shell', () => {
   it('names the four transport modes exactly', () => {
-    expect(TRANSPORT_MODES.map(([n]) => n)).toEqual(['LAN HTTPS Relay (Live)', 'Air-Gapped QR Relay (Live)', 'BLE / LoRa Adapters (Simulated / Protocol Adapter Only)', 'Disaster Simulator (Virtual Nodes)'])
+    expect(TRANSPORT_MODES.map(([n]) => n)).toEqual(['LAN HTTPS Relay (Live)', 'Air-Gapped QR Relay (Live)', 'BLE / LoRa Adapters (Simulated / Protocol Adapter Only)', 'Satellite Modem Adapter (Protocol Adapter Only)', 'Disaster Simulator (Virtual Nodes)'])
     expect(read('src/components/communication/TelemetryPanel.tsx')).toContain('<TransportModes />')
   })
   it('makes no "zero internet requests" claim', () => {

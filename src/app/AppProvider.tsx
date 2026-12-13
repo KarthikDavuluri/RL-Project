@@ -12,6 +12,7 @@ import { LoRaTransport } from '@/communication/LoRaTransport'
 import { WifiRelayTransport } from '@/communication/WifiRelayTransport'
 import { LocalTabTransport } from '@/communication/LocalTabTransport'
 import { MeshLinkTransport } from '@/communication/MeshLinkTransport'
+import { SatelliteTransport } from '@/communication/SatelliteTransport'
 import { installInboundHandlers } from '@/services/inbound'
 import { recoverOrphanSOS } from '@/services/emergency'
 import { tryOpen, requestPersistence, type OpenResult } from '@/database/maintenance'
@@ -29,7 +30,7 @@ interface Ctx {
   ready: boolean; needsSetup: boolean; user: User | null; comm: CommunicationManager | null; snapshot: CommSnapshot | null
   online: boolean; profile: string; dbError: Extract<OpenResult, { ok: false }> | null; retryDb: () => Promise<void>; toasts: Toast[]; dismissToast: (id: string) => void
   login: (u: string, p: string) => Promise<User>; logout: () => Promise<void>; refreshAuth: () => Promise<void>
-  transports: { bluetooth: BluetoothTransport; lora: LoRaTransport; local: LocalTabTransport; wifi: WifiRelayTransport; mesh: MeshLinkTransport }
+  transports: { bluetooth: BluetoothTransport; lora: LoRaTransport; local: LocalTabTransport; wifi: WifiRelayTransport; mesh: MeshLinkTransport; satellite: SatelliteTransport }
 }
 const AppCtx = createContext<Ctx | null>(null)
 export const useApp = () => { const c = useContext(AppCtx); if (!c) throw new Error('AppProvider missing'); return c }
@@ -47,7 +48,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Transports are device-level singletons: the physical link outlives user sessions.
   const transports = useMemo(() => {
     const wifi = new WifiRelayTransport()
-    return { bluetooth: new BluetoothTransport(), lora: new LoRaTransport(), local: new LocalTabTransport(), wifi, mesh: new MeshLinkTransport({ signals: wifi }) }
+    return { bluetooth: new BluetoothTransport(), lora: new LoRaTransport(), local: new LocalTabTransport(), wifi, mesh: new MeshLinkTransport({ signals: wifi }), satellite: new SatelliteTransport() }
   }, [])
   const mgrRef = useRef<CommunicationManager | null>(null)
   const offHandlers = useRef<(() => void) | null>(null)
@@ -91,7 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const alias = user.role === 'RESCUE_TEAM' ? [`team:${user.linkedId}`] : user.role === 'CITIZEN' ? [`citizen:${user.linkedId}`] : []
       const m = new CommunicationManager({
         nodeId, nodeType: user.role === 'CITIZEN' ? 'CITIZEN' : user.role === 'RESCUE_TEAM' ? 'RESCUE_TEAM' : 'COMMAND_CENTER', name: user.displayName,
-        transports: [transports.bluetooth, transports.lora, transports.local, transports.wifi, transports.mesh], aliases: () => alias,
+        transports: [transports.bluetooth, transports.lora, transports.local, transports.wifi, transports.mesh, transports.satellite], aliases: () => alias,
         position: () => { const f = lastKnownFix(); return f ? { lat: f.lat, lng: f.lng } : undefined },
         requireSignature: true, // unsigned, tampered or revoked packets never reach the database…
         allowUnverifiedSos: true, // …except a citizen SOS from a phone that was never set up, which is marked Unverified
