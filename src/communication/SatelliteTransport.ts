@@ -18,6 +18,8 @@
  */
 import { BaseTransport, type SendResult, type TransportCapabilities } from './TransportInterface'
 import { fragment, Reassembler } from './MessageSerializer'
+import { createSimulatedSerial, simImei } from './SimulatedSatelliteModem'
+import { getRelayConfig } from './pairing'
 
 /** A modem-to-modem message can be at most 270 bytes (the receiving side's mobile-terminated limit). */
 export const SAT_MTU = 270
@@ -25,7 +27,7 @@ export const SAT_MAX_RETRIES_PER_SEND = 3
 /** Every satellite message costs money and minutes: only emergency traffic and its confirmations go this way. */
 export const SAT_CARRIES = ['SOS', 'ACK', 'STATUS_UPDATE'] as const
 
-export interface SatEnv { serial?: Serial; baudRate?: number; timeoutMs?: number; sessionTimeoutMs?: number }
+export interface SatEnv { serial?: Serial; baudRate?: number; timeoutMs?: number; sessionTimeoutMs?: number; mailboxCheckMs?: number }
 interface LineWaiter { pred: (l: string) => boolean; resolve: (l: string) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
 
 const sum16 = (b: Uint8Array) => { let s = 0; for (const x of b) s = (s + x) & 0xffff; return s }
@@ -41,6 +43,9 @@ export class SatelliteTransport extends BaseTransport {
   private lock: Promise<unknown> = Promise.resolve()
   private reasm = new Reassembler(10 * 60_000) // satellite pieces can arrive minutes apart
   private manual = false
+  private mailboxTimer: ReturnType<typeof setInterval> | null = null
+  /** True while connected to the satellite SIMULATOR instead of a real modem. */
+  simulated = false
   constructor(private env: SatEnv = {}) { super() }
   private get serial() { return this.env.serial ?? (globalThis.navigator as Navigator | undefined)?.serial }
   private get timeout() { return this.env.timeoutMs ?? 5000 }
@@ -52,12 +57,21 @@ export class SatelliteTransport extends BaseTransport {
       : { state: 'UNSUPPORTED', detail: 'Web Serial unavailable – no way to reach a satellite modem from this browser. Use Chrome/Edge on a laptop.', hardwareVerified: false })
   }
 
-  async connect() {
-    if (!this.serial) throw new Error('Web Serial unsupported')
+  /** Connects the satellite SIMULATOR on the relay computer (no modem needed). Always reported as simulated. */
+  async connectSimulated(opts: { base?: string; token?: string; imei?: string } = {}) {
+    const token = opts.token ?? (await getRelayConfig()).token
+    if (!token) throw new Error('Pair with the relay computer first (Settings → Wi-Fi relay): the satellite simulator runs there.')
+    return this.connectWith(createSimulatedSerial({ base: opts.base ?? '', token, imei: opts.imei ?? simImei() }))
+  }
+
+  async connect() { return this.connectWith(this.serial) }
+
+  private async connectWith(serial: Serial | undefined) {
+    if (!serial) throw new Error('Web Serial unsupported')
     this.manual = false
     this.setStatus({ state: 'CONNECTING', detail: 'Choose the satellite modem serial port…' })
     let port: SerialPort
-    try { port = await this.serial.requestPort() } catch (e) {
+    try { port = await serial.requestPort() } catch (e) {
       const err = e as Error
       this.setStatus({ state: err.name === 'NotFoundError' ? 'DISCONNECTED' : 'ERROR', detail: err.name === 'NotFoundError' ? 'Port selection cancelled' : `Port selection failed: ${err.message}`, hardwareVerified: false, lastError: err.message })
       throw e
@@ -74,8 +88,14 @@ export class SatelliteTransport extends BaseTransport {
       const imei = (await this.exec('AT+CGSN')).find((l) => /^\d{15}$/.test(l)) ?? ''
       await this.exec('AT+SBDMTA=1')
       const bars = await this.signal()
-      this.setStatus({ state: 'CONNECTED', hardwareVerified: true, deviceName: model, deviceId: imei,
-        detail: `Iridium modem ${imei ? `IMEI ${imei} ` : ''}ready · signal ${bars}/5${bars === 0 ? ' (no sky view: move the antenna outside)' : ''}` })
+      this.simulated = /simulat/i.test(model)
+      this.setStatus({ state: 'CONNECTED', hardwareVerified: !this.simulated, deviceName: model, deviceId: imei,
+        detail: this.simulated
+          ? `SIMULATED satellite link (no real satellite) · modem ${imei} · signal ${bars}/5`
+          : `Iridium modem ${imei ? `IMEI ${imei} ` : ''}ready · signal ${bars}/5${bars === 0 ? ' (no sky view: move the antenna outside)' : ''}` })
+      if (this.mailboxTimer) clearInterval(this.mailboxTimer)
+      this.mailboxTimer = setInterval(() => void this.checkMailbox(), this.env.mailboxCheckMs ?? (this.simulated ? 30_000 : 300_000)) // backup for a missed ring alert
+      void this.checkMailbox() // collect whatever waited while we were away
     } catch (e) {
       const err = e as Error
       await this.teardown()
@@ -92,6 +112,7 @@ export class SatelliteTransport extends BaseTransport {
   }
 
   private async teardown() {
+    if (this.mailboxTimer) { clearInterval(this.mailboxTimer); this.mailboxTimer = null }
     for (const w of this.waiters) { clearTimeout(w.timer); w.reject(new Error('closed')) }
     this.waiters = []
     if (this.binary) { clearTimeout(this.binary.timer); this.binary.reject(new Error('closed')); this.binary = null }
@@ -104,6 +125,7 @@ export class SatelliteTransport extends BaseTransport {
   async disconnect() {
     this.manual = true
     await this.teardown(); this.port = null
+    this.simulated = false
     this.setStatus({ state: this.serial ? 'DISCONNECTED' : 'UNSUPPORTED', detail: 'Disconnected', hardwareVerified: false })
   }
 
@@ -125,6 +147,13 @@ export class SatelliteTransport extends BaseTransport {
   private parse() {
     for (;;) {
       if (this.binary) {
+        // an unsolicited ring alert (or blank line) may come just before the binary reply: take it out first
+        while (this.buf.length && (this.buf[0] === 13 || this.buf[0] === 10)) this.buf = this.buf.slice(1)
+        if (this.buf.length >= 7 && new TextDecoder().decode(this.buf.slice(0, 7)) === 'SBDRING') {
+          const nl = this.buf.indexOf(10); if (nl < 0) return
+          this.buf = this.buf.slice(nl + 1); this.onLine('SBDRING'); continue
+        }
+        if (this.buf.length < 7 && 'SBDRING'.startsWith(new TextDecoder().decode(this.buf))) return // might be the start of a ring alert
         if (this.buf.length < 2) return
         const len = (this.buf[0] << 8) | this.buf[1]
         if (this.buf.length < len + 4) return

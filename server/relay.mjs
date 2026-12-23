@@ -4,6 +4,7 @@ import { createReadStream, existsSync, readFileSync, readdirSync, statSync } fro
 import { randomInt, timingSafeEqual, createHash } from 'node:crypto'
 import path from 'node:path'
 import { isPrivateIPv4 } from './certs.mjs'
+import { createSatSim } from './satsim.mjs'
 
 export const MAX_BODY = 96 * 1024, MAX_CLIENTS = 64
 const MAX_BAD_TOKENS = 20, BAD_WINDOW_MS = 60_000
@@ -64,6 +65,7 @@ ${pair}
  */
 export function createRelay(o) {
   const clients = new Map() // id -> open event stream
+  const sat = createSatSim() // SIMULATED satellite network (see satsim.mjs)
   const bad = new Map() // ip -> recent wrong-token attempts
   const push = (res, event, data) => res.write(`event: ${event}\ndata: ${data}\n\n`)
   const announce = () => { for (const res of clients.values()) push(res, 'peers', String(clients.size - 1)) }
@@ -106,6 +108,33 @@ export function createRelay(o) {
       if (state === 'limited') return reply(429, { error: 'too many wrong pairing codes' })
       if (state !== 'ok') return reply(401, { error: 'pairing required' })
       if (!/^[a-z0-9]{6,40}$/.test(id)) return reply(400, { error: 'refused' })
+    }
+    if (url.pathname.startsWith('/relay/sat/')) { // satellite SIMULATOR: same pairing code as the relay
+      const state = checkToken(req, url.searchParams.get('token'))
+      if (state === 'limited') return reply(429, { error: 'too many wrong pairing codes' })
+      if (state !== 'ok') return reply(401, { error: 'pairing required' })
+      const imei = url.searchParams.get('imei') ?? ''
+      if (!/^\d{15}$/.test(imei)) return reply(400, { error: 'bad modem id' })
+      if (url.pathname === '/relay/sat/ring') {
+        res.writeHead(200, { ...cors, 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
+        if (!sat.openRing(imei, res)) { res.end(); return }
+        const beat = setInterval(() => res.write(': ping\n\n'), 15000); req.on('close', () => clearInterval(beat))
+        return
+      }
+      if (url.pathname === '/relay/sat/session') {
+        if (req.method !== 'POST') return reply(405, { error: 'POST only' })
+        const chunks = []; let size = 0
+        req.on('data', (c) => { size += c.length; if (size > 4096) req.destroy(); else chunks.push(c) })
+        req.on('end', () => {
+          const body = Buffer.concat(chunks).toString('latin1')
+          if (body && !/^[A-Za-z0-9+/=]+$/.test(body)) return reply(400, { error: 'bad message' })
+          const r = sat.session(imei, body ? Buffer.from(body, 'base64') : null)
+          reply(r.error ? 400 : 200, r)
+        })
+        return
+      }
+      if (url.pathname === '/relay/sat/stats') return reply(200, { ...sat.stats, modems: sat.modems() })
+      return reply(404, { error: 'not found' })
     }
     if (url.pathname === '/relay/events') {
       if (clients.size >= MAX_CLIENTS && !clients.has(id)) return reply(503, { error: 'relay full' })

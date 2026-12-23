@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Bluetooth, Radio, Laptop, SatelliteDish } from 'lucide-react'
+import { Bluetooth, Radio, Laptop } from 'lucide-react'
+import { SatellitePanel } from '@/components/communication/SatellitePanel'
 import { useApp } from '@/app/AppProvider'
 import { Button, Card, CardTitle, Badge, Empty, Notice, Field, Input } from '@/components/ui'
 import { useLive } from '@/hooks/useLive'
@@ -40,7 +41,8 @@ export default function Network() {
     <div className="space-y-4"><h1 className="text-2xl font-semibold">Communication network</h1>
       <Card><CardTitle>Transport modes</CardTitle><TransportModes /></Card>
       <Notice>Only transports with verified hardware count as real links. "Local tabs" is a same-device development channel and is never shown as Bluetooth or LoRa.</Notice>
-      <div className="grid gap-4 lg:grid-cols-3"><TransportCard t={transports.bluetooth} icon={<Bluetooth size={18} className="text-accent" />} /><TransportCard t={transports.lora} icon={<Radio size={18} className="text-accent" />} /><TransportCard t={transports.local} icon={<Laptop size={18} className="text-accent" />} /><TransportCard t={transports.satellite} icon={<SatelliteDish size={18} className="text-accent" />} /></div>
+      <div className="grid gap-4 lg:grid-cols-3"><TransportCard t={transports.bluetooth} icon={<Bluetooth size={18} className="text-accent" />} /><TransportCard t={transports.lora} icon={<Radio size={18} className="text-accent" />} /><TransportCard t={transports.local} icon={<Laptop size={18} className="text-accent" />} /></div>
+      <SatellitePanel />
       <TopologyView />
       <Card><CardTitle>LoRa radio configuration & regulatory guard-rails</CardTitle><div className="mb-3 max-w-md"><Field label="Region" hint={REGIONS[region].note}><select className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm" value={region} onChange={(e) => setRegion(e.target.value)}>{Object.values(REGIONS).map((r) => <option key={r.id} value={r.id}>{r.label} (max {r.maxPowerDbm} dBm)</option>)}</select></Field></div><div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {([['frequencyHz', 'Frequency (Hz)'], ['spreadingFactor', 'SF'], ['bandwidthHz', 'Bandwidth (Hz)'], ['codingRate', 'CR (5-8)'], ['txPowerDbm', 'TX dBm'], ['syncWord', 'Sync word']] as const).map(([k, l]) => <Field key={k} label={l}><Input type="number" value={cfg[k]} onChange={(e) => setCfg({ ...cfg, [k]: +e.target.value })} /></Field>)}</div>

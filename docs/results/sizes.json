@@ -1,0 +1,37 @@
+[
+  {
+    "noteChars": 0,
+    "frameBytes": 355,
+    "satelliteMessages": 2
+  },
+  {
+    "noteChars": 100,
+    "frameBytes": 455,
+    "satelliteMessages": 2
+  },
+  {
+    "noteChars": 200,
+    "frameBytes": 555,
+    "satelliteMessages": 3
+  },
+  {
+    "noteChars": 400,
+    "frameBytes": 755,
+    "satelliteMessages": 3
+  },
+  {
+    "noteChars": 600,
+    "frameBytes": 955,
+    "satelliteMessages": 4
+  },
+  {
+    "noteChars": 900,
+    "frameBytes": 1255,
+    "satelliteMessages": 5
+  },
+  {
+    "noteChars": 1200,
+    "frameBytes": 1555,
+    "satelliteMessages": 6
+  }
+]

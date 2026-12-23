@@ -1,0 +1,78 @@
+{
+  "note": "Driver retry behaviour against a simulated modem whose satellite sessions fail at the given rate (3 tries per send). Simulated, not field data.",
+  "frameBytes": 398,
+  "rows": [
+    {
+      "sessionFailureRate": 0,
+      "sends": 200,
+      "delivered": 200,
+      "deliveredPct": 100,
+      "singleTryPct": 100,
+      "sessionsUsed": 401
+    },
+    {
+      "sessionFailureRate": 0.1,
+      "sends": 200,
+      "delivered": 199,
+      "deliveredPct": 99.5,
+      "singleTryPct": 90,
+      "sessionsUsed": 438
+    },
+    {
+      "sessionFailureRate": 0.2,
+      "sends": 200,
+      "delivered": 198,
+      "deliveredPct": 99,
+      "singleTryPct": 80,
+      "sessionsUsed": 485
+    },
+    {
+      "sessionFailureRate": 0.3,
+      "sends": 200,
+      "delivered": 188,
+      "deliveredPct": 94,
+      "singleTryPct": 70,
+      "sessionsUsed": 559
+    },
+    {
+      "sessionFailureRate": 0.4,
+      "sends": 200,
+      "delivered": 181,
+      "deliveredPct": 90.5,
+      "singleTryPct": 60,
+      "sessionsUsed": 619
+    },
+    {
+      "sessionFailureRate": 0.5,
+      "sends": 200,
+      "delivered": 144,
+      "deliveredPct": 72,
+      "singleTryPct": 50,
+      "sessionsUsed": 680
+    },
+    {
+      "sessionFailureRate": 0.6,
+      "sends": 200,
+      "delivered": 130,
+      "deliveredPct": 65,
+      "singleTryPct": 40,
+      "sessionsUsed": 714
+    },
+    {
+      "sessionFailureRate": 0.7,
+      "sends": 200,
+      "delivered": 79,
+      "deliveredPct": 39.5,
+      "singleTryPct": 30,
+      "sessionsUsed": 757
+    },
+    {
+      "sessionFailureRate": 0.8,
+      "sends": 200,
+      "delivered": 45,
+      "deliveredPct": 22.5,
+      "singleTryPct": 20,
+      "sessionsUsed": 738
+    }
+  ]
+}

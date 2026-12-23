@@ -93,7 +93,11 @@ export class CommunicationManager {
       this.offs.push(t.onStatusChange((s) => {
         void this.refresh()
         const next = `${s.state}|${s.hardwareVerified}|${s.detail}`; if (next === link) return
-        link = next; void this.flush(); if (s.state === 'CONNECTED') void this.sendHello()
+        const wasUp = link.startsWith('CONNECTED|'); link = next
+        if (s.state === 'CONNECTED' && !wasUp) { // a NEW path opened (e.g. satellite came up): retry waiting messages now, not after their back-off
+          void getDb().messageQueue.where('state').anyOf(['PENDING', 'AWAITING_ACK']).modify((q) => { q.nextAttemptAt = Math.min(q.nextAttemptAt, Date.now()) }).catch(() => undefined).then(() => this.flush())
+          void this.sendHello()
+        } else void this.flush()
       }))
     }
     this.startPolling()

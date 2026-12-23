@@ -1,0 +1,11 @@
+{
+  "sosCreatedToSatelliteOnMs": 12304,
+  "satelliteOnToControlRoomMs": 1025,
+  "controlRoomReplyToGatewayMs": 1061,
+  "satelliteMessagesFromGateway": 3,
+  "bytesFromGateway": 806,
+  "satelliteMessagesFromControlRoom": 3,
+  "satelliteMessagesReceivedByGateway": 3,
+  "satelliteMessagesReceivedByControlRoom": 3,
+  "note": "SIMULATED satellite network (server/satsim.mjs) in real Chromium browsers; not a real satellite link."
+}
