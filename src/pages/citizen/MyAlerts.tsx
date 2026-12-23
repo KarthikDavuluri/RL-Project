@@ -10,6 +10,7 @@ import * as Q from '@/communication/MessageQueue'
 import { useT } from '@/i18n'
 import { useApp } from '@/app/AppProvider'
 import { VoiceClip } from '@/components/emergency/VoiceClip'
+import { SmsSosSend } from '@/components/emergency/SmsSos'
 
 export default function MyAlerts() {
   const mine = useMyEmergencies()
@@ -27,6 +28,7 @@ export default function MyAlerts() {
         return <EmergencyCard key={e.id} e={e} onClick={() => setOpen(open === e.id ? null : e.id)}>
           {(e.status === 'CREATED' || e.status === 'QUEUED') && <div className="mt-3" onClick={(x) => x.stopPropagation()}><Notice tone="warn">{b.text}</Notice></div>}
           {noReceipt && e.status === 'TRANSMITTING' && <div className="mt-3" onClick={(x) => x.stopPropagation()}><Notice tone="warn">Sent, but this phone is not set up, so it cannot be told whether the command center received it. If you can, also call or signal for help.</Notice></div>}
+          {!['ACKNOWLEDGED', 'RESCUE_ASSIGNED', 'RESOLVED'].includes(e.status) && <div className="mt-3"><SmsSosSend e={e} /></div>}
           {open === e.id && <div className="mt-4 space-y-3" onClick={(x) => x.stopPropagation()}>
             {e.status !== 'CREATED' && e.status !== 'QUEUED' && <Notice tone={b.tone}>{b.text}</Notice>}
             <VoiceClip emergencyId={e.id} originNodeId={e.originNodeId} />

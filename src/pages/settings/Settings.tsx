@@ -11,6 +11,7 @@ import { importGeoJson } from '@/services/maps/geojsonImport'
 import { importPmtiles, listRelayPacks, downloadRelayPack, type RelayPack } from '@/services/maps/pmtilesPacks'
 import { RelayPanel } from '@/components/communication/RelayPanel'
 import { SatellitePanel } from '@/components/communication/SatellitePanel'
+import { SmsSettings } from '@/components/emergency/SmsSos'
 import { DevicePrefs } from '@/components/ui/DevicePrefs'
 import { LOGIN_ENABLED } from '@/config'
 import { provisionCommandOperator, changePassword, verifyCurrentPassword } from '@/services/auth'
@@ -45,6 +46,7 @@ export function SettingsPage() {
 
       <RelayPanel />
       <SatellitePanel />
+      <SmsSettings />
 
       <DevicePrefs />
 

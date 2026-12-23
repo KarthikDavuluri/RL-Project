@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { useAllEmergencies, useTeams } from '@/hooks/useData'
 import { Empty, Input, Select, SeverityBadge, StatusBadge } from '@/components/ui'
 import { IncidentPanel } from '@/components/emergency/IncidentPanel'
+import { SmsImport } from '@/components/emergency/SmsSos'
 import { CATEGORY_LABEL, effectiveSeverity, SEVERITY_RANK, SEVERITIES, STATUS_ORDER, STATUS_LABEL } from '@/types'
 import { timeAgo } from '@/utils/format'
 import { cn } from '@/utils/cn'
@@ -25,6 +26,6 @@ export default function Incidents() {
             <td className="p-3"><div className="font-medium">{CATEGORY_LABEL[e.category]} · {e.name}</div><div className="font-mono text-xs text-muted">{e.id} · {timeAgo(e.createdAt)}</div></td>
             <td className="hidden p-3 md:table-cell">{teams?.find((t) => t.id === e.assignedTeamId)?.name ?? <span className="text-muted">—</span>}</td>
             <td className="p-3"><SeverityBadge severity={effectiveSeverity(e)} overridden={!!e.severityOverride} /></td><td className="p-3"><StatusBadge status={e.status} /></td></tr>)}</tbody></table></div></div>
-      <div>{sel ? <IncidentPanel id={sel} onClose={() => setSel(null)} /> : <Empty>Select an incident to see details, timeline and actions.</Empty>}</div>
+      <div className="space-y-4">{sel ? <IncidentPanel id={sel} onClose={() => setSel(null)} /> : <Empty>Select an incident to see details, timeline and actions.</Empty>}<SmsImport /></div>
     </div>)
 }
